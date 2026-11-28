@@ -41,7 +41,7 @@ function fixedInstructions(lang, mode) {
     ].join('\n');
 }
 
-const STANDING_RULE = 'The blocks below the character information hold the user\'s standing wishes for how their lines read: <extra_instructions> for all chats, <persona_notes> for the character they play now, <style_preset> for the current scene. Where they disagree, the later block wins, and <one_time_instruction> wins over all of them. <persona_notes> may also hold background about the user\'s character: use that only for understanding, like other reference material, and never add anything that is not in the source.';
+const STANDING_RULE = 'The blocks below the character information hold the user\'s standing wishes for how their lines read: <extra_instructions> for all chats, <persona_notes> for the character they play now, <character_notes> for talking with this other character, <style_preset> for the current scene. Where they disagree, the later block wins, and <one_time_instruction> wins over all of them. These notes may also hold background facts: use those only for understanding, like other reference material, and never add anything that is not in the source.';
 
 const INSTRUCTION_RULE = 'If <one_time_instruction> is given, it is the user\'s own request for this message only. Follow it, even where it changes the rules above. Never write the instruction itself into the output.';
 
@@ -85,6 +85,7 @@ export function buildMessages(source, refs, opts = {}) {
     const standing = [
         block('extra_instructions', s.extraInstructions),
         refs.personaNote ? block('persona_notes', refs.personaNote.text, attr('name', refs.personaNote.name)) : '',
+        refs.charNote ? block('character_notes', refs.charNote.text, attr('name', refs.charNote.name)) : '',
         refs.style ? block('style_preset', refs.style.text, attr('name', refs.style.name)) : '',
     ].filter(Boolean);
     if (standing.length) systemParts.push(STANDING_RULE, ...standing);
@@ -111,22 +112,30 @@ export function buildMessages(source, refs, opts = {}) {
     ];
 }
 
-export function buildSummaryMessages(name, cardText) {
+/**
+ * @param {string} name
+ * @param {string} cardText
+ * @param {'char'|'persona'} [kind] persona = the sheet of the character the user plays
+ */
+export function buildSummaryMessages(name, cardText, kind = 'char') {
+    const persona = kind === 'persona';
     return [
         {
             role: 'system',
             content: [
                 'You write compact reference sheets that help a translator render roleplay lines correctly.',
-                'From the character card, write in English, at most about 200 words:',
+                persona
+                    ? 'This sheet is for the character the user plays; the translator renders that character\'s own lines. From the persona sheet, write in English, at most about 200 words:'
+                    : 'From the character card, write in English, at most about 200 words:',
                 '- name, and how others address them',
                 '- how they speak (register, habits)',
                 '- key relationships',
                 '- names and terms that belong to this character or setting (named objects, abilities, places, groups): what each is and how it physically works or is used',
                 '- skip ordinary words any translator already knows (for example: sword, castle, village, merchant)',
-                'Plain lines, no story, no opinions, nothing that is not in the card.',
+                `Plain lines, no story, no opinions, nothing that is not in the ${persona ? 'sheet' : 'card'}.`,
             ].join('\n'),
         },
-        { role: 'user', content: `<card name="${String(name).replace(/"/g, '\'')}">\n${cardText}\n</card>` },
+        { role: 'user', content: `<${persona ? 'persona_sheet' : 'card'} name="${String(name).replace(/"/g, '\'')}">\n${cardText}\n</${persona ? 'persona_sheet' : 'card'}>` },
     ];
 }
 

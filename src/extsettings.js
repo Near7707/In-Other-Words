@@ -44,11 +44,16 @@ function renderSummary() {
     const char = getCurrentCharacter();
     if (!char) return `<div class="iow-hint">${esc(t('summary_none_char'))}</div>`;
     const saved = s.charSummaries[char.avatar]?.text || '';
+    const note = s.charNotes[char.avatar]?.text || '';
     return `<div class="iow-hint">${esc(t('summary_for', { name: char.name }))}</div>
+        <label>${esc(t('sheet_summary'))}</label>
         <textarea class="text_pole textarea_compact" rows="5" data-summary="${esc(char.avatar)}" placeholder="${esc(t('summary_empty_ph'))}">${esc(saved)}</textarea>
         <div class="iow-ext-btns">
-            <div class="menu_button" data-act="makeSummary">${esc(saved ? t('btn_remake_summary') : t('btn_make_summary'))}</div>
-        </div>`;
+            <div class="menu_button" data-act="makeSummary" data-kind="char">${esc(saved ? t('btn_remake_summary') : t('btn_make_summary'))}</div>
+        </div>
+        <label>${esc(t('extra_note'))}</label>
+        <div class="iow-hint">${esc(t('cnote_desc'))}</div>
+        <textarea class="text_pole textarea_compact" rows="3" data-cnote="${esc(char.avatar)}" placeholder="${esc(t('cnote_ph'))}">${esc(note)}</textarea>`;
 }
 
 function renderPersonaNote() {
@@ -58,7 +63,16 @@ function renderPersonaNote() {
     let name = '';
     try { name = SillyTavern.getContext().name1 || ''; } catch { /* ignore */ }
     const saved = s.personaNotes[avatar]?.text || '';
+    const summary = s.personaSummaries[avatar]?.text || '';
     return `<div class="iow-hint">${esc(t('summary_for', { name }))}</div>
+        <label>${esc(t('sheet_summary'))}</label>
+        <div class="iow-hint">${esc(t('psum_desc'))}</div>
+        <textarea class="text_pole textarea_compact" rows="4" data-psum="${esc(avatar)}" placeholder="${esc(t('psum_ph'))}">${esc(summary)}</textarea>
+        <div class="iow-ext-btns">
+            <div class="menu_button" data-act="makeSummary" data-kind="persona">${esc(summary ? t('btn_remake_summary') : t('btn_make_summary'))}</div>
+        </div>
+        <label>${esc(t('extra_note'))}</label>
+        <div class="iow-hint">${esc(t('pnote_desc'))}</div>
         <textarea class="text_pole textarea_compact" rows="4" data-pnote="${esc(avatar)}" placeholder="${esc(t('pnote_ph'))}">${esc(saved)}</textarea>`;
 }
 
@@ -180,7 +194,6 @@ export function renderExtSettings() {
             <div data-summary-box>${renderSummary()}</div>
 
             <h4 data-iow-sec="personaNote">${esc(t('sec_pnote'))}</h4>
-            <div class="iow-hint">${esc(t('pnote_desc'))}</div>
             <div data-pnote-box>${renderPersonaNote()}</div>
 
             <h4>${esc(t('sec_notes'))}</h4>
@@ -227,9 +240,9 @@ export function refreshProfileSelects() {
 }
 
 /** The persona-note part follows the persona in use. */
-export function refreshPersonaNoteBox() {
+export function refreshPersonaNoteBox(force = false) {
     const box = root?.querySelector('[data-pnote-box]');
-    if (box && !box.contains(document.activeElement)) box.innerHTML = renderPersonaNote();
+    if (box && (force || !box.contains(document.activeElement))) box.innerHTML = renderPersonaNote();
 }
 
 function refreshStyles() {
@@ -283,6 +296,16 @@ function onInput(e) {
         saveSettings();
         return;
     }
+    for (const [attr, key] of [['psum', 'personaSummaries'], ['cnote', 'charNotes']]) {
+        if (el.dataset?.[attr] === undefined) continue;
+        const s = getSettings();
+        const text = el.value;
+        if (text.trim()) s[key][el.dataset[attr]] = { text, updated: Date.now() };
+        else delete s[key][el.dataset[attr]];
+        saveSettings();
+        notifySettingsChanged('ext');
+        return;
+    }
     if (el.dataset?.pnote !== undefined) {
         const s = getSettings();
         const text = el.value;
@@ -308,7 +331,7 @@ async function onClick(e) {
     const act = el.dataset.act;
     const s = getSettings();
     if (act === 'viewsent') return actions?.viewsent?.();
-    if (act === 'makeSummary') return actions?.makeSummary?.();
+    if (act === 'makeSummary') return actions?.makeSummary?.(el.dataset);
     if (act === 'resetButton') return actions?.resetButton?.();
     if (act === 'addStyle') {
         editingStyleId = uid();

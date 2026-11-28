@@ -47,10 +47,20 @@ export function getCurrentCharacter() {
     return ctx.characters?.[id] ?? null;
 }
 
+/** The full persona sheet of the persona in use. */
+export function getPersonaSheet() {
+    const ctx = SillyTavern.getContext();
+    return sub(ctx.powerUserSettings?.persona_description || '').trim();
+}
+
+/** Persona reference: its saved summary if there is one, else the whole sheet. */
 export function getPersona() {
     const ctx = SillyTavern.getContext();
-    const text = sub(ctx.powerUserSettings?.persona_description || '').trim();
-    return { name: ctx.name1 || 'User', text };
+    const name = ctx.name1 || 'User';
+    const avatar = currentPersonaAvatar();
+    const saved = avatar ? String(getSettings().personaSummaries[avatar]?.text || '').trim() : '';
+    if (saved) return { name, text: sub(saved), kind: 'summary' };
+    return { name, text: getPersonaSheet(), kind: 'full' };
 }
 
 export function buildCardText(char) {
@@ -69,6 +79,15 @@ export function getPersonaNote() {
     if (!text) return null;
     const ctx = SillyTavern.getContext();
     return { avatar, name: ctx.name1 || 'User', text: sub(text) };
+}
+
+/** The note kept for the character in this one-on-one chat (sent even when the summary is off). */
+export function getCharNote() {
+    const char = getCurrentCharacter();
+    if (!char?.avatar) return null;
+    const text = String(getSettings().charNotes[char.avatar]?.text || '').trim();
+    if (!text) return null;
+    return { avatar: char.avatar, name: char.name, text: sub(text) };
 }
 
 /** Character reference: saved summary, or the start of the card if none. */
@@ -221,6 +240,7 @@ export async function gatherReferences(source) {
     }
 
     const personaNote = getPersonaNote();
+    const charNote = group ? null : getCharNote();
     const style = activeStyle(s);
-    return { group, persona, character, entries, recent, personaNote, style: style && String(style.text || '').trim() ? style : null };
+    return { group, persona, character, entries, recent, personaNote, charNote, style: style && String(style.text || '').trim() ? style : null };
 }

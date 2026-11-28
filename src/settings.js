@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.2.6';
+export const VERSION = '0.2.7';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -71,6 +71,8 @@ export const defaults = Object.freeze({
     charSummaries: {}, // avatar file -> { text, updated }
     notes: [], // { id, name, term, what, how, keywords }
     personaNotes: {}, // persona avatar file -> { text, updated }
+    personaSummaries: {}, // persona avatar file -> { text, updated } (sent instead of the full persona sheet)
+    charNotes: {}, // character avatar file -> { text, updated }
     stylePresets: [], // { id, name, text }
     stylePreset: '', // id of the chosen preset, '' = none (one for all chats)
 });
@@ -89,6 +91,9 @@ export function getSettings() {
     if (!s.charSummaries || typeof s.charSummaries !== 'object') s.charSummaries = {};
     if (!Array.isArray(s.notes)) s.notes = [];
     if (!s.personaNotes || typeof s.personaNotes !== 'object' || Array.isArray(s.personaNotes)) s.personaNotes = {};
+    for (const k of ['personaSummaries', 'charNotes']) {
+        if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {};
+    }
     if (!Array.isArray(s.stylePresets)) s.stylePresets = [];
     s.stylePresets = s.stylePresets.filter(p => p && typeof p.id === 'string');
     if (typeof s.stylePreset !== 'string' || (s.stylePreset && !s.stylePresets.some(p => p.id === s.stylePreset))) s.stylePreset = '';

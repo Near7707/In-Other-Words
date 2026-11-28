@@ -11,6 +11,9 @@ const ICON_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" 
 
 let panel = null;
 let view = 'refs'; // 'refs' | 'failed' | 'settings' | 'memo'
+/** Which groups are unfolded on the notes screen (kept while the page is open). */
+const memoOpen = { persona: true, char: true };
+const MEMO_STORES = ['personaSummaries', 'personaNotes', 'charSummaries', 'charNotes'];
 let prevView = 'refs';
 let resizeObs = null;
 let actions = null;
@@ -285,9 +288,13 @@ function renderRefs() {
     if (!run) return renderSettings();
     const { refs, tokens } = run;
     const people = [];
-    if (refs.persona) people.push(refs.persona.has ? t('ref_persona_full', { name: refs.persona.name }) : t('ref_persona_none'));
+    if (refs.persona) {
+        if (!refs.persona.has) people.push(t('ref_persona_none'));
+        else people.push(t(refs.persona.kind === 'summary' ? 'ref_persona_summary' : 'ref_persona_full', { name: refs.persona.name }));
+    }
     if (refs.personaNote) people.push(t('ref_persona_note'));
     if (refs.character) people.push(t(refs.character.kind === 'summary' ? 'ref_char_summary' : 'ref_char_excerpt', { name: refs.character.name }));
+    if (refs.charNote) people.push(t('ref_char_note'));
     if (refs.group) people.push(t('t_group_no_summary'));
     const lore = refs.entries.map(e => (e.hit ? `${e.title} (${t('ref_keyword', { k: e.hit })})` : e.title)).join(' · ');
     const turns = Math.ceil((refs.recentCount || 0) / 2);
@@ -306,7 +313,7 @@ function renderRefs() {
         ${pastRows}
         ${elsewhere ? '' : modeBlock(run)}
         ${elsewhere ? '' : styleBlock(run)}
-        ${refRow(Boolean(refs.persona || refs.character || refs.personaNote), t(refs.group ? 'row_people_group' : 'row_people'), people.join(' · ') || t('ref_off'))}
+        ${refRow(Boolean(refs.persona || refs.character || refs.personaNote || refs.charNote), t(refs.group ? 'row_people_group' : 'row_people'), people.join(' · ') || t('ref_off'))}
         ${refRow(refs.entries.length > 0, refs.entries.length ? t('row_lore', { n: refs.entries.length }) : t('row_lore_none'), lore || '—')}
         ${refRow(turns > 0, t('row_recent', { n: turns }), tokens ? t('row_tokens', { n: Number(tokens).toLocaleString() }) : '—')}
         ${elsewhere ? '' : instructionBlock(run)}
@@ -396,38 +403,43 @@ function instructionBlock(run) {
     </div>`;
 }
 
-function summaryRow(s) {
-    let char = null;
-    try {
-        if (isGroupChat()) return '';
-        char = getCurrentCharacter();
-    } catch {
-        return '';
-    }
-    if (!char?.avatar) return '';
-    const has = Boolean(s.charSummaries?.[char.avatar]?.text?.trim());
-    const busy = Boolean(actions?.isSummaryBusy?.());
-    const label = busy ? t('summary_making') : t(has ? 'btn_remake_summary' : 'btn_make_summary');
+function hasText(store, key) {
+    return Boolean(key && String(store?.[key]?.text || '').trim());
+}
+
+function chip(name) {
+    return `<span class="iow-chip" title="${esc(name)}">${esc(name || '—')}</span>`;
+}
+
+/** Quick settings: one line per person — name chip, what is saved, and Edit (opens the notes screen). */
+function personRow(name, summary, note, which) {
+    const state = `${t(summary ? 'qs_sum_have' : 'qs_sum_none')} · ${t(note ? 'qs_note_have' : 'qs_note_none')}`;
     return `<div class="iow-row">
-        <div class="iow-row-text"><div class="iow-desc iow-ellipsis">${esc(t(has ? 'qs_summary_have' : 'qs_summary_none', { name: char.name }))}</div></div>
-        <div class="iow-row-btns">
-            <button type="button" class="iow-btn-sub" data-act="openSummarySettings">${esc(t('btn_edit_summary'))}</button>
-            <button type="button" class="iow-btn-sub" data-act="makeSummary"${busy ? ' disabled' : ''}>${esc(label)}</button>
-        </div>
+        <div class="iow-row-text iow-person">${chip(name)}<span class="iow-desc iow-ellipsis">${esc(state)}</span></div>
+        <div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="openMemo" data-which="${which}">${esc(t('btn_edit_summary'))}</button></div>
     </div>`;
 }
 
-/** Quick settings: the note for the persona in use, with a shortcut to edit it. */
+function currentChar() {
+    try { return isGroupChat() ? null : getCurrentCharacter(); } catch { return null; }
+}
+
+function personaName() {
+    try { return SillyTavern.getContext().name1 || ''; } catch { return ''; }
+}
+
+/** Quick settings: the persona in use. */
 function personaNoteRow(s) {
     const avatar = currentPersonaAvatar();
     if (!avatar) return '';
-    let name = '';
-    try { name = SillyTavern.getContext().name1 || ''; } catch { /* ignore */ }
-    const has = Boolean(String(s.personaNotes?.[avatar]?.text || '').trim());
-    return `<div class="iow-row">
-        <div class="iow-row-text"><div class="iow-desc iow-ellipsis">${esc(t(has ? 'qs_pnote_have' : 'qs_pnote_none', { name }))}</div></div>
-        <div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="openPersonaNote">${esc(t('btn_edit_summary'))}</button></div>
-    </div>`;
+    return personRow(personaName(), hasText(s.personaSummaries, avatar), hasText(s.personaNotes, avatar), 'persona');
+}
+
+/** Quick settings: the character in this one-on-one chat. */
+function summaryRow(s) {
+    const char = currentChar();
+    if (!char?.avatar) return '';
+    return personRow(char.name, hasText(s.charSummaries, char.avatar), hasText(s.charNotes, char.avatar), 'char');
 }
 
 /** Quick settings: pick the speaking style for the scene. */
@@ -440,37 +452,59 @@ function styleRow(s) {
     </div>`;
 }
 
-/** Quick settings → Edit: the persona note and character summary, edited right in the panel. */
+/** One textarea of the notes screen. */
+function memoBox(label, desc, store, key, ph, busy = false) {
+    return `<div class="iow-name">${esc(label)}</div>
+        <div class="iow-desc">${esc(desc)}</div>
+        <textarea class="iow-textarea" rows="4" data-memo="${store}" data-key="${esc(key)}" placeholder="${esc(ph)}" aria-label="${esc(label)}"${busy ? ' readonly' : ''}>${esc(getSettings()[store][key]?.text || '')}</textarea>`;
+}
+
+function makeBtn(kind, has) {
+    const busy = Boolean(actions?.isSummaryBusy?.(kind));
+    const other = !busy && Boolean(actions?.isSummaryBusy?.());
+    return `<div class="iow-btns iow-btns-1"><button type="button" class="iow-btn-main" data-act="makeSummary" data-kind="${kind}"${busy || other ? ' disabled' : ''}>${esc(busy ? t('summary_making') : t(has ? 'btn_remake_summary' : 'btn_make_summary'))}</button></div>`;
+}
+
+/** A foldable group: the name chip is the fold button; folded, it still says what is saved. */
+function memoGroup(which, name, kindLabel, state, body) {
+    const open = memoOpen[which];
+    return `<button type="button" class="iow-fold" data-fold="${which}" aria-expanded="${open}">
+            <span class="iow-fold-arrow" aria-hidden="true">${open ? '▾' : '▸'}</span>${chip(name)}<span class="iow-fold-kind">${esc(kindLabel)}</span>
+            ${open ? '' : `<span class="iow-fold-state">${esc(state)}</span>`}
+        </button>
+        ${open ? `<div class="iow-card iow-memo-card">${body}</div>` : ''}`;
+}
+
+/** Quick settings → Edit: summary and note for the persona and the character, edited right in the panel. */
 function renderMemo() {
     const s = getSettings();
-    let ctxName = '';
-    try { ctxName = SillyTavern.getContext().name1 || ''; } catch { /* ignore */ }
     const avatar = currentPersonaAvatar();
-    const pnote = avatar
-        ? `<div class="iow-name">${esc(t('memo_pnote', { name: ctxName }))}</div>
-            <div class="iow-desc">${esc(t('memo_pnote_desc'))}</div>
-            <textarea class="iow-textarea" rows="6" data-memo="persona" data-key="${esc(avatar)}" placeholder="${esc(t('pnote_ph'))}" aria-label="${esc(t('sec_pnote'))}">${esc(s.personaNotes[avatar]?.text || '')}</textarea>`
-        : `<div class="iow-name">${esc(t('sec_pnote'))}</div><div class="iow-desc">${esc(t('pnote_unknown'))}</div>`;
-    let summary;
-    let char = null;
-    try { char = isGroupChat() ? null : getCurrentCharacter(); } catch { char = null; }
-    if (isGroupChat()) {
-        summary = `<div class="iow-name">${esc(t('sec_summary'))}</div><div class="iow-desc">${esc(t('summary_group'))}</div>`;
-    } else if (!char?.avatar) {
-        summary = `<div class="iow-name">${esc(t('sec_summary'))}</div><div class="iow-desc">${esc(t('summary_none_char'))}</div>`;
+    const groups = [];
+    if (avatar) {
+        const hasSum = hasText(s.personaSummaries, avatar);
+        const state = `${t(hasSum ? 'qs_sum_have' : 'qs_sum_none')} · ${t(hasText(s.personaNotes, avatar) ? 'qs_note_have' : 'qs_note_none')}`;
+        groups.push(memoGroup('persona', personaName(), t('kind_persona'), state, `
+            <div class="iow-row iow-row-col">${memoBox(t('sheet_summary'), t('psum_desc'), 'personaSummaries', avatar, t('psum_ph'), actions?.isSummaryBusy?.('persona'))}${makeBtn('persona', hasSum)}</div>
+            <div class="iow-row iow-row-col">${memoBox(t('extra_note'), t('memo_pnote_desc'), 'personaNotes', avatar, t('pnote_ph'))}</div>`));
     } else {
-        const busy = Boolean(actions?.isSummaryBusy?.());
-        const has = Boolean(String(s.charSummaries[char.avatar]?.text || '').trim());
-        summary = `<div class="iow-name">${esc(t('memo_summary', { name: char.name }))}</div>
-            <div class="iow-desc">${esc(t('memo_summary_desc'))}</div>
-            <textarea class="iow-textarea" rows="6" data-memo="summary" data-key="${esc(char.avatar)}" placeholder="${esc(t('summary_empty_ph'))}" aria-label="${esc(t('sec_summary'))}"${busy ? ' readonly' : ''}>${esc(s.charSummaries[char.avatar]?.text || '')}</textarea>
-            <div class="iow-btns iow-btns-1"><button type="button" class="iow-btn-main" data-act="makeSummary"${busy ? ' disabled' : ''}>${esc(busy ? t('summary_making') : t(has ? 'btn_remake_summary' : 'btn_make_summary'))}</button></div>`;
+        groups.push(`<div class="iow-row iow-row-col"><div class="iow-name">${esc(t('kind_persona'))}</div><div class="iow-desc">${esc(t('pnote_unknown'))}</div></div>`);
+    }
+    const char = currentChar();
+    if (isGroupChat()) {
+        groups.push(`<div class="iow-row iow-row-col"><div class="iow-name">${esc(t('kind_char'))}</div><div class="iow-desc">${esc(t('summary_group'))}</div></div>`);
+    } else if (!char?.avatar) {
+        groups.push(`<div class="iow-row iow-row-col"><div class="iow-name">${esc(t('kind_char'))}</div><div class="iow-desc">${esc(t('summary_none_char'))}</div></div>`);
+    } else {
+        const hasSum = hasText(s.charSummaries, char.avatar);
+        const state = `${t(hasSum ? 'qs_sum_have' : 'qs_sum_none')} · ${t(hasText(s.charNotes, char.avatar) ? 'qs_note_have' : 'qs_note_none')}`;
+        groups.push(memoGroup('char', char.name, t('kind_char'), state, `
+            <div class="iow-row iow-row-col">${memoBox(t('sheet_summary'), t('memo_summary_desc'), 'charSummaries', char.avatar, t('summary_empty_ph'), actions?.isSummaryBusy?.('char'))}${makeBtn('char', hasSum)}</div>
+            <div class="iow-row iow-row-col">${memoBox(t('extra_note'), t('cnote_desc'), 'charNotes', char.avatar, t('cnote_ph'))}</div>`));
     }
     return `${header(t('memo_title'), { back: true, gear: false })}
         <div class="iow-body iow-settings">
-        <div class="iow-desc" style="margin:6px 0 2px">${esc(t('memo_saved'))}</div>
-        <div class="iow-row iow-row-col">${pnote}</div>
-        <div class="iow-row iow-row-col">${summary}</div>
+        <div class="iow-desc" style="margin:6px 4px 2px">${esc(t('memo_saved'))}</div>
+        ${groups.join('')}
         </div>`;
 }
 
@@ -582,7 +616,9 @@ function onPanelClick(e) {
             return render();
         }
         // Quick settings → Edit opens the notes inside the panel (the Extensions panel keeps its own boxes).
-        if (act === 'openPersonaNote' || act === 'openSummarySettings') {
+        if (act === 'openMemo') {
+            // The group whose Edit was pressed opens unfolded; the other keeps how it was.
+            memoOpen[el.dataset.which === 'char' ? 'char' : 'persona'] = true;
             view = 'memo';
             render();
             const body = panel.querySelector('.iow-body');
@@ -596,6 +632,10 @@ function onPanelClick(e) {
             return render();
         }
         return actions?.[act]?.(el.dataset);
+    }
+    if (el.dataset.fold) {
+        memoOpen[el.dataset.fold] = !memoOpen[el.dataset.fold];
+        return render();
     }
     if (el.dataset.set && el.classList.contains('iow-switch')) {
         const key = el.dataset.set;
@@ -651,7 +691,8 @@ function onPanelInput(e) {
     if (el.matches('textarea[data-memo]')) {
         // Saved as typed, into the same place the Extensions panel uses. The panel is not redrawn (keeps the caret).
         const s = getSettings();
-        const store = el.dataset.memo === 'persona' ? s.personaNotes : s.charSummaries;
+        if (!MEMO_STORES.includes(el.dataset.memo)) return;
+        const store = s[el.dataset.memo];
         const key = el.dataset.key;
         if (!key) return;
         if (el.value.trim()) store[key] = { text: el.value, updated: Date.now() };

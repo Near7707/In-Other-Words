@@ -13,16 +13,17 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
   - **Auto** (default for new installs) uses your chosen mode for text that is not in the target language, and leaves text already in it alone.
 - **One-time instructions.** Write `::` and an instruction at the end of a line (*I fold the fan shut :: more playful*). It is used for this message only and left out of the result. You can also type one in the panel after translating and redo.
 - **Knows the scene.** Each translation can use:
-  - your **persona sheet** (in full),
+  - your **persona sheet** (in full, or a short **persona summary** if you make one — handy for long sheets),
   - a short **character summary** (made once, editable; the start of the card is used until you make one),
   - **lorebook entries and translation notes** whose keywords appear in your text or the recent turns (only the matching ones, up to a limit),
   - the **recent turns** of the chat, with status/info blocks removed.
 - **Keeps your voice.** It paraphrases where needed, keeps the emotional intensity as written, and never adds actions or feelings that are not in your text. It picks verbs that fit how an object or ability actually moves, based on your notes.
-- **Persona notes and speaking styles.**
-  - A **persona note** is kept for each persona and added for the one you are using: how this character speaks, how they address people, words they like.
+- **Notes and speaking styles.**
+  - A **persona note** is kept for each persona and added for the one you are using: how your character speaks, how they address people, words they like. It is sent even when a summary is used.
+  - A **character note** is kept for each character: anything only for talking with them (e.g. *speaks politely to this character*).
   - **Speaking styles** are named instructions (e.g. *Calm*, *Playful*) you switch between scenes from quick settings or the panel after translating.
-  - Order: extra instructions (all chats) → persona note → style. The later one wins.
-  - In quick settings, **Edit** opens the persona note and character summary right in the panel. They save as you type.
+  - Order: extra instructions (all chats) → persona note → character note → style. The later one wins.
+  - In quick settings, **Edit** opens the summaries and notes of the persona and the character right in the panel. They save as you type. Tap a name to fold it.
 - **Translation notes.** Describe what a term is and how it is used (e.g. *a folding fan that is snapped open and flicked shut*), with keywords. When a keyword shows up, the note is used.
 - **Shows what it used.** After a translation, tap the button again to see what was used and roughly how many tokens were sent. From there: switch the mode for just this message, add a one-time instruction, **Redo**, **Undo** (back to your original), **Sent prompt**.
 - **Safe by default.**
@@ -62,10 +63,10 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 | Persona / character summary / lorebook / notes | Turn each kind of reference on or off. |
 | Recent turns | How many recent exchanges to include (0–10). |
 | Lorebook & notes max | How many matching entries to include. Notes come first. |
-| Character summary | Make, edit or remake the short version of the current character. |
+| Character summary & note | Make, edit or remake the short version of the current character, and its note. |
 | Translation notes | Name, target-language term, what it is, how it is used, keywords. |
 | Phrases to avoid / extra instructions | Wording rules sent with every translation. |
-| Persona note | One note per persona, used for the persona you are using. Background facts in it are used only for understanding. |
+| Persona summary & note | A short version of the persona sheet (sent instead of the whole sheet), and one note per persona. Background facts in notes are used only for understanding. |
 | Speaking styles | Add, edit or delete named styles, and pick the one in use (one for all chats). |
 | Button position | Floating (drag to move) or in the input bar (left). Phones and wide screens keep their own spot; reset moves back only the one you are using. |
 | Language | Interface language: Auto (SillyTavern) / English / 한국어. |
@@ -102,16 +103,17 @@ AGPL-3.0
   - **자동**(새로 설치하면 기본): 대상 언어가 아닌 글은 고른 방식으로 옮기고, 대상 언어로 쓴 글은 그대로 둬요.
 - **일회성 지시.** 줄 끝에 `::`와 지시를 쓰면(*부채를 접고 다가가 :: 더 장난스럽게*) 그 글에만 쓰고 결과에서는 빼요. 번역 후 확인창에서 지시를 적고 다시 번역할 수도 있어요.
 - **장면을 알고 옮겨요.** 번역할 때마다 이런 것을 참고할 수 있어요.
-  - **페르소나 시트**: 전체를 보내요.
+  - **페르소나 시트**: 전체를 보내요. 시트가 길면 **페르소나 요약**을 만들어 두면 요약을 대신 보내요.
   - **캐릭터 요약**: 한 번 만들어 두고 고칠 수 있어요. 요약이 없으면 카드 앞부분을 써요.
   - **로어북·번역 노트**: 키워드가 내 글이나 최근 대화에 나온 것만, 정한 개수까지 넣어요.
   - **최근 대화**: 상태창·인포블록은 빼고 넣어요.
 - **내 말투를 살려요.** 필요하면 의역하되 감정 강도는 그대로 두고, 원문에 없는 행동이나 감정은 넣지 않아요. 노트를 보고 물건·능력이 실제로 움직이는 방식에 맞는 동사를 골라요.
-- **페르소나 메모와 말투 프리셋.**
-  - **페르소나 메모**: 페르소나마다 하나씩 두고, 지금 쓰는 페르소나의 메모가 들어가요. 말투·호칭·자주 쓰는 말을 적어요.
+- **메모와 말투 프리셋.**
+  - **페르소나 메모**: 페르소나마다 하나씩 두고, 지금 쓰는 페르소나의 메모가 들어가요. 말투·호칭·자주 쓰는 말을 적어요. 요약을 써도 메모는 함께 들어가요.
+  - **캐릭터 메모**: 캐릭터마다 하나씩, 그 캐릭터와 이야기할 때만 쓰는 것을 적어요(예: *이 캐릭터에게는 존댓말*).
   - **말투 프리셋**: 이름 붙인 말투(예: *차분하게*, *장난스럽게*)를 만들어 두고 빠른 설정이나 번역 후 확인창에서 장면마다 바꿔요.
-  - 순서: 추가 지시(모든 채팅) → 페르소나 메모 → 말투. 뒤쪽이 이겨요.
-  - 빠른 설정에서 **고치기**를 누르면 창 안에서 페르소나 메모와 캐릭터 요약을 바로 고칠 수 있어요. 쓰는 대로 저장돼요.
+  - 순서: 추가 지시(모든 채팅) → 페르소나 메모 → 캐릭터 메모 → 말투. 뒤쪽이 이겨요.
+  - 빠른 설정에서 **고치기**를 누르면 창 안에서 페르소나·캐릭터의 요약과 메모를 바로 고칠 수 있어요. 쓰는 대로 저장되고, 이름을 누르면 접고 펼 수 있어요.
 - **번역 노트.** 용어가 무엇이고 어떻게 쓰는지 적어 두고 키워드를 달아 두면, 키워드가 나올 때 참고해요.
   - 예: *펼칠 때 탁 소리가 나고 휙 접어 휘두르는 부채*.
 - **무엇을 참고했는지 보여 줘요.** 번역이 끝나고 버튼을 다시 누르면 참고한 것과 대략의 토큰 수가 나와요. 거기서 이번 글만 방식을 바꾸거나 지시를 더해서 **다시 번역**하고, **되돌리기**(원문으로), **보낸 내용**을 누를 수 있어요.

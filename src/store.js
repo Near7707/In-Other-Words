@@ -66,11 +66,12 @@ export function currentPersonaAvatar() {
 export function slimRefs(refs) {
     return {
         group: Boolean(refs?.group),
-        persona: refs?.persona ? { name: refs.persona.name, has: Boolean(refs.persona.text || refs.persona.has) } : null,
+        persona: refs?.persona ? { name: refs.persona.name, has: Boolean(refs.persona.text || refs.persona.has), kind: refs.persona.kind === 'summary' ? 'summary' : 'full' } : null,
         character: refs?.character ? { name: refs.character.name, kind: refs.character.kind } : null,
         entries: (refs?.entries || []).map(e => ({ title: e.title, hit: e.hit })),
         recentCount: refs?.recent ? refs.recent.length : Number(refs?.recentCount) || 0,
         personaNote: Boolean(refs?.personaNote),
+        charNote: Boolean(refs?.charNote),
     };
 }
 

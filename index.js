@@ -1,12 +1,12 @@
 import { t, setLanguage } from './src/i18n.js';
 import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
-import { gatherReferences, getCurrentCharacter, buildCardText } from './src/refs.js';
+import { gatherReferences, getCurrentCharacter, buildCardText, getPersonaSheet } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay } from './src/prompt.js';
 import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNoteBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup, uid } from './src/util.js';
-import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loadLast } from './src/store.js';
+import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loadLast, currentPersonaAvatar } from './src/store.js';
 import { initWand, ensureWandItem } from './src/wand.js';
 import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
 
@@ -23,7 +23,8 @@ let lastError = '';
 let lastFailedSource = '';
 let lastFailedOpts = {}; // { mode, instruction } of the run that failed
 let warnedDouble = false;
-let summaryBusy = false;
+/** Which summary is being made right now: '' | 'char' | 'persona'. */
+let summaryBusy = '';
 
 function ctx() {
     return SillyTavern.getContext();
@@ -264,7 +265,7 @@ const actions = {
         if (!lastSent) return toast('info', t(lastRun ? 't_no_sent_here' : 't_no_last'));
         textPopup(t('view_sent_title'), messagesForDisplay(lastSent));
     },
-    makeSummary: () => makeSummary(),
+    makeSummary: (d) => makeSummary(d?.kind === 'persona' ? 'persona' : 'char'),
     openSummarySettings: () => {
         closePanel();
         openExtSettings('summary');
@@ -278,41 +279,57 @@ const actions = {
         openExtSettings('style');
     },
     hasSent: () => Boolean(lastSent),
-    isSummaryBusy: () => summaryBusy,
+    isSummaryBusy: (kind) => (kind ? summaryBusy === kind : Boolean(summaryBusy)),
     resetButton: () => resetFloatPosition(),
 };
 
-async function makeSummary() {
+/** Make a short summary of the character card or of the persona sheet in use. */
+async function makeSummary(kind = 'char') {
     if (summaryBusy) return;
-    const char = getCurrentCharacter();
-    if (!char) return toast('info', t('summary_none_char'));
     const s = getSettings();
-    const avatar = char.avatar;
-    if (s.charSummaries[avatar]?.text?.trim()) {
+    let key, name, sheet, store, noneMsg;
+    if (kind === 'persona') {
+        key = currentPersonaAvatar();
+        noneMsg = 'pnote_unknown';
+        if (!key) return toast('info', t(noneMsg));
+        try { name = SillyTavern.getContext().name1 || 'User'; } catch { name = 'User'; }
+        sheet = getPersonaSheet();
+        noneMsg = 'psum_no_sheet';
+        store = s.personaSummaries;
+    } else {
+        const char = getCurrentCharacter();
+        noneMsg = 'summary_none_char';
+        if (!char) return toast('info', t(noneMsg));
+        key = char.avatar;
+        name = char.name;
+        sheet = buildCardText(char);
+        store = s.charSummaries;
+    }
+    if (!sheet) return toast('info', t(noneMsg));
+    if (store[key]?.text?.trim()) {
         const ok = await confirmPopup(t('summary_overwrite'));
         if (!ok) return;
     }
-    const card = buildCardText(char);
-    if (!card) return toast('info', t('summary_none_char'));
-    summaryBusy = true;
+    summaryBusy = kind;
     refreshPanel();
     toast('info', t('summary_making'));
     try {
-        const messages = buildSummaryMessages(char.name, card);
+        const messages = buildSummaryMessages(name, sheet, kind);
         lastSent = messages;
         const raw = await requestCompletion(messages, undefined, 800);
         const text = cleanResult(raw);
         if (!text) throw new TranslateError('t_bad_empty');
-        // Saved for the character it was made for, even if the chat changed meanwhile.
-        s.charSummaries[avatar] = { text, updated: Date.now() };
+        // Saved for the character or persona it was made for, even if the chat or persona changed meanwhile.
+        store[key] = { text, updated: Date.now() };
         saveSettings();
         refreshSummaryBox();
+        refreshPersonaNoteBox(true);
         toast('success', t('summary_done'));
     } catch (e) {
         const msg = e instanceof TranslateError ? t(e.code, e.vars) : String(e?.message || e);
         toast('error', msg);
     } finally {
-        summaryBusy = false;
+        summaryBusy = '';
         refreshPanel();
     }
 }
