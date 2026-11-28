@@ -60,6 +60,16 @@ export function refreshPanel(payload) {
     if (panel) render();
 }
 
+/** Bottom edge of SillyTavern's top icon bar, so the panel never slides under it. */
+function topLimit() {
+    let bottom = 0;
+    for (const id of ['top-bar', 'top-settings-holder']) {
+        const r = document.getElementById(id)?.getBoundingClientRect();
+        if (r && r.height > 0 && r.top < window.innerHeight / 2) bottom = Math.max(bottom, r.bottom);
+    }
+    return bottom;
+}
+
 function placePanel() {
     if (!panel) return;
     const form = document.getElementById('form_sheld');
@@ -71,7 +81,7 @@ function placePanel() {
     let left = (sRect.left || 0) + ((sRect.width || vw) - width) / 2;
     left = Math.max(6, Math.min(left, vw - width - 6));
     const bottomGap = Math.max(8, window.innerHeight - fRect.top + 8);
-    const maxH = Math.max(220, fRect.top - 16);
+    const maxH = Math.max(160, fRect.top - 8 - topLimit() - 8);
     panel.style.setProperty('width', `${width}px`, 'important');
     panel.style.setProperty('left', `${left}px`, 'important');
     panel.style.setProperty('bottom', `${bottomGap}px`, 'important');

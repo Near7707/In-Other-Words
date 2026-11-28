@@ -1,6 +1,5 @@
-import { t } from './i18n.js';
-
 const ITEM_ID = 'iow_wand_item';
+const LABEL = 'In Other Words';
 let onOpen = () => {};
 
 export function initWand(open) {
@@ -25,8 +24,8 @@ export function ensureWandItem() {
         menu.appendChild(item);
     }
     item.innerHTML = '<div class="fa-solid fa-quote-left extensionsMenuExtensionButton"></div><span></span>';
-    item.querySelector('span').textContent = t('wand_item');
-    item.title = t('wand_item');
+    item.querySelector('span').textContent = LABEL;
+    item.title = LABEL;
 }
 
 function open() {
