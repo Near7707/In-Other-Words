@@ -158,7 +158,7 @@ async function translate(opts = {}) {
         }
         writeInput(result);
         const tokens = await countTokens(messages);
-        lastRun = { source, body, result, refs, tokens, chatId, mode, how, instruction, instructionFromText: Boolean(instruction) && instruction === written.trim() };
+        lastRun = { source, body, result, refs, tokens, chatId, mode, how, instruction, usedInstruction: instruction, pickedMode: undefined, instructionFromText: Boolean(instruction) && instruction === written.trim() };
         lastError = '';
         // Interpret rebuilds the line, so it always waits in the input box for a look first.
         if (getSettings().afterTranslate === 'send' && mode !== 'interpret') {
@@ -192,7 +192,7 @@ function retry() {
 /** Redo the last message, keeping a mode picked just for it and the instruction box as it is now. */
 function redo(mode) {
     if (!lastRun) return;
-    let keep = mode ?? (lastRun.how === 'once' ? lastRun.mode : undefined);
+    let keep = mode ?? lastRun.pickedMode ?? (lastRun.how === 'once' ? lastRun.mode : undefined);
     if (keep === getSettings().mode) keep = undefined; // same as the usual mode: not a one-off
 
     translate({ source: lastRun.source, mode: keep, instruction: lastRun.instruction });
@@ -202,8 +202,11 @@ const actions = {
     retranslate: () => redo(),
     retry: () => retry(),
     pickMode: (d) => {
+        // Only picks. Nothing is sent until Redo, so a mode and an instruction can go out together.
         if (!lastRun || !['auto', 'translate', 'interpret'].includes(d?.val)) return;
-        redo(d.val);
+        const used = lastRun.how === 'auto' ? 'auto' : lastRun.mode;
+        lastRun.pickedMode = d.val === used ? undefined : d.val;
+        refreshPanel({ lastRun });
     },
     setInstruction: (value) => {
         if (!lastRun) return;

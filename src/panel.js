@@ -251,7 +251,7 @@ function renderRefs() {
         ${refRow(turns > 0, t('row_recent', { n: turns }), tokens ? t('row_tokens', { n: Number(tokens).toLocaleString() }) : '—')}
         ${instructionBlock(run)}
         <div class="iow-btns">
-            <button type="button" class="iow-btn-main" data-act="retranslate">${esc(t('btn_retranslate'))}</button>
+            <button type="button" class="iow-btn-main${redoPending(run) ? ' iow-btn-go' : ''}" data-act="retranslate">${esc(t('btn_retranslate'))}</button>
             <button type="button" class="iow-btn-main" data-act="undo">${esc(t('btn_undo'))}</button>
             <button type="button" class="iow-btn-main" data-act="viewsent">${esc(t('btn_view_sent'))}</button>
         </div>
@@ -269,13 +269,21 @@ function modeSeg(current, attr) {
 
 /** Mode buttons in the confirm panel: another mode redoes this message that way. */
 function modeBlock(run) {
-    const current = run.how === 'auto' ? 'auto' : run.mode;
+    const current = run.pickedMode ?? (run.how === 'auto' ? 'auto' : run.mode);
     const key = run.how === 'auto' ? 'mode_used_auto' : run.how === 'once' ? 'mode_used_once' : 'mode_used_fixed';
+    const second = run.pickedMode
+        ? `<div class="iow-desc iow-desc-accent">${esc(t('mode_picked', { mode: modeName(run.pickedMode) }))}</div>`
+        : `<div class="iow-desc">${esc(t('mode_pick_hint'))}</div>`;
     return `<div class="iow-row iow-row-col">
         <div class="iow-name">${esc(t('mode'))}</div>
         ${modeSeg(current, 'data-act="pickMode" data-val')}
-        <div><div class="iow-desc">${esc(t(key, { mode: modeName(run.mode) }))}</div><div class="iow-desc">${esc(t('mode_pick_hint'))}</div></div>
+        <div><div class="iow-desc">${esc(t(key, { mode: modeName(run.mode) }))}</div>${second}</div>
     </div>`;
+}
+
+/** Something was changed in the panel that only takes effect after Redo. */
+function redoPending(run) {
+    return Boolean(run?.pickedMode) || String(run?.instruction ?? '').trim() !== String(run?.usedInstruction ?? '').trim();
 }
 
 function instructionBlock(run) {
@@ -446,6 +454,7 @@ function onPanelInput(e) {
         actions?.setInstruction?.(el.value);
         // the "from ::" badge no longer fits once the box is edited
         el.closest('.iow-row')?.querySelector('.iow-badge')?.remove();
+        panel.querySelector('button[data-act="retranslate"]')?.classList.toggle('iow-btn-go', redoPending(data.lastRun));
         return;
     }
     if (el.matches('input[data-set]')) {

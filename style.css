@@ -205,6 +205,14 @@
     touch-action: manipulation;
 }
 #iow_panel button.iow-btn-main:hover { border-color: var(--iow-accent-border) !important; }
+/* Redo is waiting: a mode was picked or the instruction changed */
+#iow_panel button.iow-btn-main.iow-btn-go {
+    background: var(--iow-accent) !important;
+    border-color: var(--iow-accent) !important;
+    color: var(--iow-on-accent) !important;
+    -webkit-text-fill-color: var(--iow-on-accent);
+}
+#iow_panel .iow-desc.iow-desc-accent { color: var(--iow-accent-text); font-weight: 600; }
 #iow_panel button.iow-btn-sub {
     flex: none;
     height: 34px !important;

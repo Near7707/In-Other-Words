@@ -106,7 +106,7 @@ export function renderExtSettings() {
             ${s.targetLanguage === '__custom' ? `<input type="text" class="text_pole" data-set="customTarget" value="${esc(s.customTarget)}" placeholder="${esc(t('set_target_custom_ph'))}">` : ''}
             <label>${esc(t('mode'))}</label>
             <select class="text_pole iow-ext-select" data-set="mode">${opt('auto', t('mode_auto'), s.mode)}${opt('translate', t('mode_translate'), s.mode)}${opt('interpret', t('mode_interpret'), s.mode)}</select>
-            <div class="iow-hint">${esc(t('mode_set_desc'))}</div>
+            <div class="iow-hint">${esc(t('mode_ext_desc'))}</div>
             ${s.mode === 'auto' ? `<label>${esc(t('set_auto_mode'))}</label>
             <select class="text_pole iow-ext-select" data-set="autoMode">${opt('interpret', t('mode_interpret'), s.autoMode)}${opt('translate', t('mode_translate'), s.autoMode)}</select>` : ''}
             <label>${esc(t('set_profile'))}</label>
