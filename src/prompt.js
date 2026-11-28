@@ -119,26 +119,63 @@ export function buildMessages(source, refs, opts = {}) {
  */
 export function buildSummaryMessages(name, cardText, kind = 'char') {
     const persona = kind === 'persona';
+    const src = persona ? 'sheet' : 'card';
+    const tag = persona ? 'persona_sheet' : 'card';
     return [
         {
             role: 'system',
             content: [
                 'You write compact reference sheets that help a translator render roleplay lines correctly.',
                 persona
-                    ? 'This sheet is for the character the user plays; the translator renders that character\'s own lines. From the persona sheet, write in English, at most about 200 words:'
-                    : 'From the character card, write in English, at most about 200 words:',
-                `- name, and how others address them (only if the ${persona ? 'sheet' : 'card'} says)`,
+                    ? 'The sheet is for the character the user plays; the translator renders that character\'s own lines.'
+                    : 'The card describes the other character in the scene.',
+                `Write in English, at most about 200 words, using only facts the ${src} states. Where the ${src} covers them, these matter most:`,
+                '- name, and how others address them',
                 '- how they speak (register, habits)',
                 '- key relationships',
                 '- names and terms that belong to this character or setting (named objects, abilities, places, groups): what each is and how it physically works or is used',
-                '- skip ordinary words any translator already knows (for example: sword, castle, village, merchant)',
-                `Plain lines, no story, no opinions, nothing that is not in the ${persona ? 'sheet' : 'card'}.`,
-                `Leave out any point the ${persona ? 'sheet' : 'card'} says nothing about. Never write that something is missing, unknown or not given, and add no closing note.`,
-                `Never make it longer than the ${persona ? 'sheet' : 'card'} itself. If it is already short, keep its facts in a few short lines.`,
+                'Skip ordinary words any translator already knows (for example: sword, castle, magic, spell, mage, village, merchant).',
+                `Write a line only when the ${src} gives something for it. If the ${src} says nothing about a point, write nothing about it.`,
+                'Never write lines like these: "The sheet names no relationships." "No other form of address is given." "Speaks with no stated habits."',
+                'Keep {{user}}, {{char}} and any other {{...}} marker exactly as written. Do not replace them with names.',
+                `Plain lines, no story, no opinions, no closing note. Never longer than the ${src} itself.`,
             ].join('\n'),
         },
-        { role: 'user', content: `<${persona ? 'persona_sheet' : 'card'} name="${String(name).replace(/"/g, '\'')}">\n${cardText}\n</${persona ? 'persona_sheet' : 'card'}>` },
+        { role: 'user', content: `<${tag} name="${String(name).replace(/"/g, '\'')}">\n${cardText}\n</${tag}>` },
     ];
+}
+
+// A sentence that only says the sheet lacks something ("the card gives no other form of address").
+const ABOUT_SOURCE = /\b(sheet|card|source|profile)\b/i;
+const NEGATIVE = /\b(no|not|none|nothing|never|without)\b/i;
+const ONLY_HAS = /\b(sheet|card|source|profile)\s+(only\s+)?(contains|gives|lists|has|includes|provides|mentions|says)\s+only\b/i;
+const NOT_STATED = /\b(no|not|none|nothing)\b[^.;]*\b(stated|given|specified|listed|mentioned|recorded|provided|described)\b/i;
+
+function saysNothing(sentence) {
+    return (ABOUT_SOURCE.test(sentence) && NEGATIVE.test(sentence)) || NOT_STATED.test(sentence) || ONLY_HAS.test(sentence);
+}
+
+/**
+ * Drop sentences that only say something is missing. Lines left empty go too.
+ * Returns '' when nothing real is left.
+ */
+export function tidySummary(text) {
+    const out = [];
+    for (const line of String(text ?? '').split('\n')) {
+        const parts = line.split(/(?<=[.;!?])\s+/);
+        const kept = parts.filter(p => !saysNothing(p));
+        if (kept.length === parts.length) { out.push(line); continue; }
+        let rest = kept.join(' ').trimEnd().replace(/;$/, '.');
+        // Only a bullet, a label or markup left: drop the line.
+        const bare = rest.replace(/[-*#>•_`]/g, '').replace(/^[^:]{0,40}:\s*$/, '').trim();
+        if (bare.length < 2) continue;
+        out.push(rest);
+    }
+    // A heading line ("Terms:") whose items were all dropped.
+    const lines = out.filter((l, i) => !(/:\s*$/.test(l.trim()) && !/\S/.test(out[i + 1] ?? '')));
+    const joined = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    const real = joined.replace(/[-*#>•_`:]/g, '').trim();
+    return real.length < 3 ? '' : joined;
 }
 
 /** Flatten messages to plain text for text-completion profiles (no instruct template is mixed in). */

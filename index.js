@@ -1,7 +1,7 @@
 import { t, setLanguage } from './src/i18n.js';
 import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
 import { gatherReferences, getCurrentCharacter, buildCardText, getPersonaSheet, getRawPersonaSheet, sheetPrint } from './src/refs.js';
-import { buildMessages, buildSummaryMessages, messagesForDisplay } from './src/prompt.js';
+import { buildMessages, buildSummaryMessages, messagesForDisplay, tidySummary } from './src/prompt.js';
 import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNoteBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
@@ -327,11 +327,17 @@ async function makeSummary(kind = 'char') {
     refreshPanel();
     toast('info', t('summary_making'));
     try {
-        const messages = buildSummaryMessages(name, sheet, kind);
+        // Sent with {{user}} and {{char}} as written, so the summary still fits after a persona change.
+        const messages = buildSummaryMessages(name, raw, kind);
         lastSent = messages;
         const res = await requestCompletion(messages, undefined, 800);
-        const text = cleanResult(res);
-        if (!text) throw new TranslateError('t_bad_empty');
+        const cleaned = cleanResult(res);
+        if (!cleaned) throw new TranslateError('t_bad_empty');
+        const text = tidySummary(cleaned);
+        if (!text) {
+            toast('info', t('summary_nothing'));
+            return;
+        }
         // Saved for the character or persona it was made for, even if the chat or persona changed meanwhile.
         // The sheet fingerprint lets the notes screen say when the sheet was edited afterwards.
         store[key] = { text, updated: Date.now(), src: sheetPrint(raw) };
