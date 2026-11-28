@@ -1,6 +1,6 @@
 import { t, setLanguage } from './i18n.js';
 import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt } from './settings.js';
-import { esc, isDarkTheme } from './util.js';
+import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast } from './util.js';
 import { getCurrentCharacter, isGroupChat } from './refs.js';
 
 const ICON_GEAR = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>';
@@ -35,6 +35,7 @@ export function openPanel(which, payload) {
         document.body.appendChild(panel);
         window.addEventListener('resize', placePanel);
         window.visualViewport?.addEventListener('resize', placePanel);
+        window.visualViewport?.addEventListener('scroll', placePanel);
         const form = document.getElementById('form_sheld');
         if (form && 'ResizeObserver' in window) {
             resizeObs = new ResizeObserver(() => placePanel());
@@ -44,6 +45,7 @@ export function openPanel(which, payload) {
     if (which === 'settings' && view !== 'settings') prevView = view === 'settings' ? 'refs' : view;
     view = which;
     render();
+    requestAnimationFrame(() => setTimeout(checkVisible, 120));
 }
 
 export function closePanel() {
@@ -52,6 +54,7 @@ export function closePanel() {
     panel = null;
     window.removeEventListener('resize', placePanel);
     window.visualViewport?.removeEventListener('resize', placePanel);
+    window.visualViewport?.removeEventListener('scroll', placePanel);
     resizeObs?.disconnect();
     resizeObs = null;
 }
@@ -61,32 +64,73 @@ export function refreshPanel(payload) {
     if (panel) render();
 }
 
-/** Bottom edge of SillyTavern's top icon bar, so the panel never slides under it. */
-function topLimit() {
-    let bottom = 0;
+/** Bottom edge of SillyTavern's top icon bar (fixed-position number), so the panel never slides under it. */
+function topLimit(area, d) {
+    let bottom = area.top;
     for (const id of ['top-bar', 'top-settings-holder']) {
         const r = document.getElementById(id)?.getBoundingClientRect();
-        if (r && r.height > 0 && r.top < window.innerHeight / 2) bottom = Math.max(bottom, r.bottom);
+        if (r && r.height > 0 && r.height < area.height / 2 && r.top < area.height / 2) bottom = Math.max(bottom, r.bottom + d.y);
     }
     return bottom;
 }
 
+/**
+ * The panel gets an explicit top and height in pixels. Leaving the height to the content
+ * (bottom + max-height only) can come out 0 px tall on iPhone Safari, so it is measured and set here.
+ */
 function placePanel() {
     if (!panel) return;
-    const form = document.getElementById('form_sheld');
-    const sheld = document.getElementById('sheld') || document.body;
-    const vw = window.innerWidth;
-    const sRect = sheld.getBoundingClientRect();
-    const fRect = form ? form.getBoundingClientRect() : { top: window.innerHeight };
-    const width = Math.min(440, Math.max(260, (sRect.width || vw) - 20));
-    let left = (sRect.left || 0) + ((sRect.width || vw) - width) / 2;
-    left = Math.max(6, Math.min(left, vw - width - 6));
-    const bottomGap = Math.max(8, window.innerHeight - fRect.top + 8);
-    const maxH = Math.max(160, fRect.top - 8 - topLimit() - 8);
-    panel.style.setProperty('width', `${width}px`, 'important');
-    panel.style.setProperty('left', `${left}px`, 'important');
-    panel.style.setProperty('bottom', `${bottomGap}px`, 'important');
-    panel.style.setProperty('max-height', `${maxH}px`, 'important');
+    const area = visibleArea();
+    const d = rectToFixed();
+    const sheld = document.getElementById('sheld');
+    const sRect = sheld?.getBoundingClientRect();
+    const baseLeft = sRect && sRect.width ? sRect.left + d.x : area.left;
+    const baseWidth = sRect && sRect.width ? Math.min(sRect.width, area.width) : area.width;
+    const width = Math.min(440, Math.max(260, baseWidth - 20), area.width - 12);
+    let left = baseLeft + (baseWidth - width) / 2;
+    left = Math.max(area.left + 6, Math.min(left, area.left + area.width - width - 6));
+    const bottomEdge = Math.min(area.top + area.height, inputTopFixed() ?? Infinity) - 8;
+    const topEdge = topLimit(area, d) + 8;
+    const maxH = Math.max(160, bottomEdge - topEdge);
+    // natural height of the content
+    const head = panel.querySelector('.iow-head');
+    const body = panel.querySelector('.iow-body');
+    const natural = (head?.offsetHeight || 0) + (body?.scrollHeight || 0) + 2;
+    const height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
+    let top = bottomEdge - height;
+    if (top < area.top + 6) top = area.top + 6;
+    panel.style.removeProperty('bottom');
+    panel.style.setProperty('width', `${Math.round(width)}px`, 'important');
+    panel.style.setProperty('left', `${Math.round(left)}px`, 'important');
+    panel.style.setProperty('top', `${Math.round(top)}px`, 'important');
+    panel.style.setProperty('height', `${height}px`, 'important');
+    panel.style.setProperty('max-height', `${Math.round(maxH)}px`, 'important');
+}
+
+let warnedHidden = false;
+/** Safety net: if the panel still is not on screen, pull it to the middle and say where it was. */
+function checkVisible() {
+    if (!panel) return;
+    try {
+        const r = panel.getBoundingClientRect();
+        const vh = window.visualViewport?.height || window.innerHeight;
+        const vw = window.visualViewport?.width || window.innerWidth;
+        const ok = r.height >= 40 && r.width >= 100 && r.bottom > 20 && r.top < vh - 20 && r.right > 20 && r.left < vw - 20;
+        if (ok) return;
+        const info = `top ${Math.round(r.top)}, left ${Math.round(r.left)}, ${Math.round(r.width)}×${Math.round(r.height)}, view ${Math.round(vw)}×${Math.round(vh)}, inner ${window.innerWidth}×${window.innerHeight}`;
+        console.warn('[In Other Words] panel off screen', info);
+        const area = visibleArea();
+        const h = Math.max(240, Math.min(520, area.height - 40));
+        const w = Math.min(440, area.width - 12);
+        panel.style.setProperty('width', `${Math.round(w)}px`, 'important');
+        panel.style.setProperty('left', `${Math.round(area.left + (area.width - w) / 2)}px`, 'important');
+        panel.style.setProperty('top', `${Math.round(area.top + (area.height - h) / 2)}px`, 'important');
+        panel.style.setProperty('height', `${Math.round(h)}px`, 'important');
+        if (!warnedHidden) {
+            warnedHidden = true;
+            toast('warning', t('t_panel_offscreen', { info }));
+        }
+    } catch { /* ignore */ }
 }
 
 function sw(key, on, labelKey, descKey, descVars) {
@@ -169,7 +213,10 @@ function summaryRow(s) {
     const label = busy ? t('summary_making') : t(has ? 'btn_remake_summary' : 'btn_make_summary');
     return `<div class="iow-row">
         <div class="iow-row-text"><div class="iow-desc iow-ellipsis">${esc(t(has ? 'qs_summary_have' : 'qs_summary_none', { name: char.name }))}</div></div>
-        <button type="button" class="iow-btn-sub" data-act="makeSummary"${busy ? ' disabled' : ''}>${esc(label)}</button>
+        <div class="iow-row-btns">
+            <button type="button" class="iow-btn-sub" data-act="openSummarySettings">${esc(t('btn_edit_summary'))}</button>
+            <button type="button" class="iow-btn-sub" data-act="makeSummary"${busy ? ' disabled' : ''}>${esc(label)}</button>
+        </div>
     </div>`;
 }
 

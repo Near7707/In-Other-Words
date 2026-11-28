@@ -4,7 +4,7 @@ import { gatherReferences, getCurrentCharacter, buildCardText } from './src/refs
 import { buildMessages, buildSummaryMessages, messagesForDisplay } from './src/prompt.js';
 import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen } from './src/panel.js';
-import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshProfileSelects } from './src/extsettings.js';
+import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup } from './src/util.js';
 import { initWand, ensureWandItem } from './src/wand.js';
 import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
@@ -187,6 +187,10 @@ const actions = {
         textPopup(t('view_sent_title'), messagesForDisplay(lastSent));
     },
     makeSummary: () => makeSummary(),
+    openSummarySettings: () => {
+        closePanel();
+        openExtSettings('summary');
+    },
     isSummaryBusy: () => summaryBusy,
     resetButton: () => resetFloatPosition(),
 };

@@ -116,7 +116,7 @@ export function renderExtSettings() {
                 <div><label>${esc(t('set_max_entries'))}</label><input type="number" class="text_pole" min="0" max="10" data-set="maxEntries" value="${s.maxEntries}"></div>
             </div>
 
-            <h4>${esc(t('sec_summary'))}</h4>
+            <h4 data-iow-sec="summary">${esc(t('sec_summary'))}</h4>
             <div class="iow-hint">${esc(t('summary_desc'))}</div>
             <div data-summary-box>${renderSummary()}</div>
 
@@ -263,4 +263,31 @@ async function onClick(e) {
 function refreshNotes() {
     const box = root?.querySelector('[data-notes-box]');
     if (box) box.innerHTML = renderNotes();
+}
+
+/**
+ * Open SillyTavern's Extensions panel, unfold our block and scroll to one section.
+ * Only clicks SillyTavern's own toggles; does nothing if they are missing.
+ */
+export function openExtSettings(section) {
+    try {
+        const block = document.getElementById('rm_extensions_block');
+        const toggle = document.querySelector('#extensions-settings-button .drawer-toggle');
+        const isOpen = () => block && (block.classList.contains('openDrawer') || getComputedStyle(block).display !== 'none');
+        if (!isOpen() && toggle) toggle.click();
+        const go = () => {
+            const host = document.getElementById('iow_ext_settings');
+            if (!host) return;
+            const content = host.querySelector('.inline-drawer-content');
+            const shown = content && getComputedStyle(content).display !== 'none';
+            if (!shown) host.querySelector('.inline-drawer-toggle')?.click();
+            setTimeout(() => {
+                const target = host.querySelector(`[data-iow-sec="${section}"]`) || host;
+                target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }, 260);
+        };
+        setTimeout(go, 220);
+    } catch (e) {
+        console.warn('[In Other Words] open settings', e);
+    }
 }

@@ -15,7 +15,7 @@ function fixedInstructions(lang) {
         '7. Avoid stock AI phrasing and the phrases listed under <avoid_phrases>. If the same expression repeats in the source, vary it only when the meaning is truly the same.',
         '8. Match the point of view (first/third person) and tense of the user\'s earlier messages in <recent_conversation>.',
         '9. Keep paragraph breaks, quotation mark style, asterisks and other markup exactly as in the source. Write ellipses exactly as the source does: ".." stays "..", "..." stays "...", and never turn dots into the single "…" character unless the source uses it.',
-        '10. Use the spellings of names and terms given in the reference material.',
+        '10. Use the spellings of names and terms given in the reference material. Never replace a name, nickname or form of address written in the source with a different character\'s name. A name that is not in the reference material stays the name the source wrote, in its usual English spelling.',
         '11. Parts already written in the target language stay as they are.',
         `12. Output only the ${lang} text. No notes, no explanations, no surrounding quotes, no labels. Do not continue the conversation.`,
     ].join('\n');

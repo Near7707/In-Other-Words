@@ -85,7 +85,7 @@
     --iow-danger: #FF9AA6;
     --iow-switch-off: #4A4E58;
     position: fixed;
-    z-index: 2995;
+    z-index: 3050;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -212,6 +212,8 @@
 #iow_panel .iow-row:last-child { border-bottom: none; }
 #iow_panel .iow-row.iow-row-col { flex-direction: column; align-items: stretch; gap: 6px; }
 #iow_panel .iow-row-text { flex: 1; min-width: 0; }
+#iow_panel .iow-row-btns { display: flex; gap: 6px; flex: none; max-width: 66%; }
+#iow_panel .iow-row-btns button.iow-btn-sub { max-width: none; min-width: 0; }
 #iow_panel .iow-ref .iow-row-text { overflow: hidden; }
 #iow_panel .iow-chk {
     width: 18px; height: 18px; border-radius: 5px; flex: none;
@@ -356,6 +358,7 @@
 .iow-popup h3 { margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .iow-popup-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .iow-popup .iow-copy-btn { flex: none; white-space: nowrap; margin: 0; }
+.iow-copy-btn.iow-copy-in-controls { white-space: nowrap; }
 .iow-pre { -webkit-user-select: text; user-select: text; }
 .iow-pre { white-space: pre-wrap; word-break: break-word; text-align: left; font-size: 0.85em; max-height: 70vh; overflow: auto; margin: 0; }
 

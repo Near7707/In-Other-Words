@@ -78,7 +78,7 @@ function bindCopy() {
         const btn = e.target?.closest?.('.iow-copy-btn');
         if (!btn) return;
         e.preventDefault();
-        const box = btn.closest('.iow-popup');
+        const box = btn.closest('dialog, .popup') || btn.closest('.iow-popup');
         const ok = await copyText(popupText, box);
         if (ok) {
             toast('success', t('t_copied'));
@@ -90,6 +90,20 @@ function bindCopy() {
     }, true);
 }
 
+/** Put the copy button beside the popup's OK button (stays in the title row if that row is not found). */
+function moveCopyNextToOk() {
+    try {
+        const boxes = document.querySelectorAll('.iow-popup');
+        const box = boxes[boxes.length - 1];
+        const btn = box?.querySelector('.iow-copy-btn');
+        const popup = box?.closest('dialog, .popup');
+        const ok = popup?.querySelector('.popup-button-ok');
+        if (!btn || !ok?.parentElement) return;
+        btn.classList.add('iow-copy-in-controls');
+        ok.parentElement.insertBefore(btn, ok);
+    } catch { /* keep it in the title row */ }
+}
+
 export async function textPopup(title, text) {
     const ctx = SillyTavern.getContext();
     popupText = String(text ?? '');
@@ -97,7 +111,9 @@ export async function textPopup(title, text) {
     const html = `<div class="iow-popup"><div class="iow-popup-head"><h3>${esc(title)}</h3><div class="menu_button iow-copy-btn" role="button" tabindex="0">${esc(t('btn_copy'))}</div></div><pre class="iow-pre">${esc(text)}</pre></div>`;
     try {
         if (ctx.callGenericPopup && ctx.POPUP_TYPE) {
-            await ctx.callGenericPopup(html, ctx.POPUP_TYPE.TEXT, '', { wide: true, large: true, allowVerticalScrolling: true });
+            const done = ctx.callGenericPopup(html, ctx.POPUP_TYPE.TEXT, '', { wide: true, large: true, allowVerticalScrolling: true });
+            moveCopyNextToOk();
+            await done;
             return;
         }
     } catch (e) {
@@ -130,4 +146,50 @@ export function isDarkTheme() {
     } catch {
         return true;
     }
+}
+
+/**
+ * The part of the screen you can see, in the same numbers that `style.left/top` of a fixed element use.
+ * iPhone Safari: with the keyboard up the page is scrolled and the visible area starts at visualViewport.offsetTop;
+ * right after the keyboard closes visualViewport keeps the old small values for a moment, so ignore them then.
+ */
+export function visibleArea() {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const vv = window.visualViewport;
+    if (!vv || !vv.height) return { left: 0, top: 0, width: W, height: H };
+    const el = document.activeElement;
+    const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    if (!typing && vv.height < H - 80) return { left: 0, top: 0, width: W, height: H };
+    return { left: vv.offsetLeft || 0, top: vv.offsetTop || 0, width: vv.width || W, height: vv.height || H };
+}
+
+let probe = null;
+/**
+ * How far `getBoundingClientRect()` numbers are from fixed-position style numbers.
+ * Chrome: 0. iPhone with the keyboard up: rects count from the visible top, style counts from the page top.
+ * Add the result to a rect value to get a style value.
+ */
+export function rectToFixed() {
+    try {
+        if (!probe || !probe.isConnected) {
+            probe = document.createElement('div');
+            probe.id = 'iow_probe';
+            probe.setAttribute('aria-hidden', 'true');
+            probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;';
+            document.body.appendChild(probe);
+        }
+        const r = probe.getBoundingClientRect();
+        return { x: -r.left || 0, y: -r.top || 0 };
+    } catch {
+        return { x: 0, y: 0 };
+    }
+}
+
+/** Top of SillyTavern's input area, as a fixed-position style number. */
+export function inputTopFixed() {
+    const form = document.getElementById('form_sheld') || document.getElementById('send_form');
+    const r = form?.getBoundingClientRect();
+    if (!r || !r.height) return null;
+    return r.top + rectToFixed().y;
 }

@@ -1,5 +1,6 @@
 import { t } from './i18n.js';
 import { getSettings, saveSettings } from './settings.js';
+import { visibleArea, inputTopFixed, rectToFixed } from './util.js';
 
 // Quotation-mark icon (filled marks read better at small sizes).
 const ICON_QUOTE = '<svg viewBox="4 5 16 14" fill="currentColor" aria-hidden="true"><path d="M10 7.5C7.2 8.3 5.5 10.6 5.5 13.6V17h4.6v-4.6H7.9c.1-1.6 1-2.7 2.6-3.2L10 7.5zm8.5 0c-2.8.8-4.5 3.1-4.5 6.1V17h4.6v-4.6h-2.2c.1-1.6 1-2.7 2.6-3.2l-.5-1.7z"></path></svg>';
@@ -80,37 +81,31 @@ export function renderButton(state) {
 
 // ---------- floating position ----------
 
-function formTop() {
-    const form = document.getElementById('form_sheld');
-    const r = form?.getBoundingClientRect();
-    return r && r.height ? r.top : window.innerHeight;
-}
-
 /**
- * Saved position is the button centre as a share of the whole window (not of the area above the input),
+ * Saved position is the button centre as a share of the whole visible screen (not of the area above the input),
  * so other extensions adding rows above the input box do not move it. When drawing, it only steps aside
- * if it would actually cover the input area.
+ * if it would actually cover the input area. All numbers are fixed-position style numbers, so it also
+ * works on iPhone with the keyboard up (the page is scrolled then).
  */
 export function placeFloat() {
     const btn = document.getElementById('iow_button');
     if (!btn || !btn.classList.contains('iow-float')) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const area = visibleArea();
+    const bottom = Math.min(area.top + area.height, inputTopFixed() ?? Infinity);
     const pos = getSettings().floatPos;
     let cx;
     let cy;
     if (pos && pos.v === POS_FORMAT && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
-        cx = pos.x * vw;
-        cy = pos.y * vh;
+        cx = area.left + pos.x * area.width;
+        cy = area.top + pos.y * area.height;
     } else {
-        cx = vw - EDGE - FLOAT_SIZE / 2 - 8;
-        cy = formTop() - FLOAT_SIZE / 2 - 12;
+        cx = area.left + area.width - EDGE - FLOAT_SIZE / 2 - 8;
+        cy = bottom - FLOAT_SIZE / 2 - 12;
     }
     let left = cx - FLOAT_SIZE / 2;
     let top = cy - FLOAT_SIZE / 2;
-    left = Math.max(EDGE, Math.min(left, vw - FLOAT_SIZE - EDGE));
-    const maxTop = formTop() - FLOAT_SIZE - EDGE;
-    top = Math.max(EDGE, Math.min(top, maxTop));
+    left = Math.max(area.left + EDGE, Math.min(left, area.left + area.width - FLOAT_SIZE - EDGE));
+    top = Math.max(area.top + EDGE, Math.min(top, bottom - FLOAT_SIZE - EDGE));
     btn.style.setProperty('left', `${Math.round(left)}px`, 'important');
     btn.style.setProperty('top', `${Math.round(top)}px`, 'important');
 }
@@ -126,6 +121,7 @@ function startFloatListeners() {
     listening = true;
     window.addEventListener('resize', placeFloat);
     window.visualViewport?.addEventListener('resize', placeFloat);
+    window.visualViewport?.addEventListener('scroll', placeFloat);
     const form = document.getElementById('form_sheld');
     if (form && 'ResizeObserver' in window) {
         formObserver = new ResizeObserver(() => placeFloat());
@@ -138,6 +134,7 @@ function stopFloatListeners() {
     listening = false;
     window.removeEventListener('resize', placeFloat);
     window.visualViewport?.removeEventListener('resize', placeFloat);
+    window.visualViewport?.removeEventListener('scroll', placeFloat);
     formObserver?.disconnect();
     formObserver = null;
 }
@@ -161,11 +158,13 @@ function bind(btn) {
             suppressClick = true;
             setTimeout(() => { suppressClick = false; }, 350);
             if (save) {
-                const r = btn.getBoundingClientRect();
+                const area = visibleArea();
+                const left = parseFloat(btn.style.left) || 0;
+                const top = parseFloat(btn.style.top) || 0;
                 getSettings().floatPos = {
                     v: POS_FORMAT,
-                    x: (r.left + r.width / 2) / window.innerWidth,
-                    y: (r.top + r.height / 2) / window.innerHeight,
+                    x: (left - area.left + FLOAT_SIZE / 2) / area.width,
+                    y: (top - area.top + FLOAT_SIZE / 2) / area.height,
                 };
                 saveSettings();
             }
@@ -184,7 +183,8 @@ function bind(btn) {
         }, 550);
         if (btn.classList.contains('iow-float')) {
             const r = btn.getBoundingClientRect();
-            drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, offX: e.clientX - r.left, offY: e.clientY - r.top, moved: false };
+            const d = rectToFixed();
+            drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, offX: e.clientX - r.left - d.x, offY: e.clientY - r.top - d.y, moved: false };
             try { btn.setPointerCapture?.(e.pointerId); } catch { /* not supported */ }
         }
     });
@@ -197,8 +197,9 @@ function bind(btn) {
             btn.classList.add('iow-dragging');
         }
         e.preventDefault();
-        const left = Math.max(EDGE, Math.min(e.clientX - drag.offX, window.innerWidth - FLOAT_SIZE - EDGE));
-        const top = Math.max(EDGE, Math.min(e.clientY - drag.offY, window.innerHeight - FLOAT_SIZE - EDGE));
+        const area = visibleArea();
+        const left = Math.max(area.left + EDGE, Math.min(e.clientX - drag.offX, area.left + area.width - FLOAT_SIZE - EDGE));
+        const top = Math.max(area.top + EDGE, Math.min(e.clientY - drag.offY, area.top + area.height - FLOAT_SIZE - EDGE));
         btn.style.setProperty('left', `${Math.round(left)}px`, 'important');
         btn.style.setProperty('top', `${Math.round(top)}px`, 'important');
     });
