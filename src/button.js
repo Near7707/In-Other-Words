@@ -107,9 +107,15 @@ export function placeFloat() {
     const bottom = Math.min(area.top + area.height, inputTopFixed() ?? Infinity);
     const saved = getSettings().floatPos;
     const pos = saved?.v === POS_FORMAT ? saved[screenKind()] : null;
+    const inputTop = inputTopFixed();
+    // Dropped onto the input bar by the user: stay on it (it moves with the keyboard), only kept on screen.
+    const onBar = pos && Number.isFinite(pos.bar) && Number.isFinite(pos.x) && inputTop != null;
     let cx;
     let cy;
-    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+    if (onBar) {
+        cx = area.left + pos.x * area.width;
+        cy = inputTop + pos.bar;
+    } else if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
         cx = area.left + pos.x * area.width;
         cy = area.top + pos.y * area.height;
     } else {
@@ -119,7 +125,8 @@ export function placeFloat() {
     let left = cx - FLOAT_SIZE / 2;
     let top = cy - FLOAT_SIZE / 2;
     left = Math.max(area.left + EDGE, Math.min(left, area.left + area.width - FLOAT_SIZE - EDGE));
-    top = Math.max(area.top + EDGE, Math.min(top, bottom - FLOAT_SIZE - EDGE));
+    const lowest = onBar ? area.top + area.height : bottom;
+    top = Math.max(area.top + EDGE, Math.min(top, lowest - FLOAT_SIZE - EDGE));
     btn.style.setProperty('left', `${Math.round(left)}px`, 'important');
     btn.style.setProperty('top', `${Math.round(top)}px`, 'important');
 }
@@ -209,10 +216,15 @@ function bind(btn) {
                 const top = parseFloat(btn.style.top) || 0;
                 const s = getSettings();
                 if (s.floatPos?.v !== POS_FORMAT) s.floatPos = { v: POS_FORMAT, narrow: null, wide: null };
-                s.floatPos[screenKind()] = {
+                const spot = {
                     x: (left - area.left + FLOAT_SIZE / 2) / area.width,
                     y: (top - area.top + FLOAT_SIZE / 2) / area.height,
                 };
+                // Centre dropped inside the input area: remember it as a spot on the bar.
+                const inputTop = inputTopFixed();
+                const cy = top + FLOAT_SIZE / 2;
+                if (inputTop != null && cy > inputTop) spot.bar = cy - inputTop;
+                s.floatPos[screenKind()] = spot;
                 saveSettings();
             }
             placeFloat();
