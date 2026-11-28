@@ -10,7 +10,7 @@ const ICON_BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 const ICON_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>';
 
 let panel = null;
-let view = 'refs'; // 'refs' | 'failed' | 'settings'
+let view = 'refs'; // 'refs' | 'failed' | 'settings' | 'memo'
 let prevView = 'refs';
 let resizeObs = null;
 let actions = null;
@@ -147,7 +147,7 @@ function placePanel() {
     let maxH = Math.max(160, bottomEdge - topEdge);
     let height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
     let top = bottomEdge - height;
-    if (isWideScreen() && view === 'settings') {
+    if (isWideScreen() && (view === 'settings' || view === 'memo')) {
         // PC: quick settings float in the middle, up to 90% of the screen tall.
         const room = screenBottom - topEdge;
         maxH = Math.max(160, Math.min(room, Math.round(area.height * 0.9)));
@@ -188,6 +188,11 @@ function keepFieldInView() {
     const body = panel.querySelector('.iow-body');
     if (!body || !body.contains(el)) return;
     const top = el.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+    // A box taller than the room left: show its top, where typing starts.
+    if (el.offsetHeight + 20 > body.clientHeight) {
+        body.scrollTop = Math.max(0, top - 8);
+        return;
+    }
     const bottom = top + el.offsetHeight + 12;
     if (bottom > body.scrollTop + body.clientHeight) body.scrollTop = bottom - body.clientHeight;
     else if (top - 8 < body.scrollTop) body.scrollTop = Math.max(0, top - 8);
@@ -435,6 +440,40 @@ function styleRow(s) {
     </div>`;
 }
 
+/** Quick settings → Edit: the persona note and character summary, edited right in the panel. */
+function renderMemo() {
+    const s = getSettings();
+    let ctxName = '';
+    try { ctxName = SillyTavern.getContext().name1 || ''; } catch { /* ignore */ }
+    const avatar = currentPersonaAvatar();
+    const pnote = avatar
+        ? `<div class="iow-name">${esc(t('memo_pnote', { name: ctxName }))}</div>
+            <div class="iow-desc">${esc(t('memo_pnote_desc'))}</div>
+            <textarea class="iow-textarea" rows="6" data-memo="persona" data-key="${esc(avatar)}" placeholder="${esc(t('pnote_ph'))}" aria-label="${esc(t('sec_pnote'))}">${esc(s.personaNotes[avatar]?.text || '')}</textarea>`
+        : `<div class="iow-name">${esc(t('sec_pnote'))}</div><div class="iow-desc">${esc(t('pnote_unknown'))}</div>`;
+    let summary;
+    let char = null;
+    try { char = isGroupChat() ? null : getCurrentCharacter(); } catch { char = null; }
+    if (isGroupChat()) {
+        summary = `<div class="iow-name">${esc(t('sec_summary'))}</div><div class="iow-desc">${esc(t('summary_group'))}</div>`;
+    } else if (!char?.avatar) {
+        summary = `<div class="iow-name">${esc(t('sec_summary'))}</div><div class="iow-desc">${esc(t('summary_none_char'))}</div>`;
+    } else {
+        const busy = Boolean(actions?.isSummaryBusy?.());
+        const has = Boolean(String(s.charSummaries[char.avatar]?.text || '').trim());
+        summary = `<div class="iow-name">${esc(t('memo_summary', { name: char.name }))}</div>
+            <div class="iow-desc">${esc(t('memo_summary_desc'))}</div>
+            <textarea class="iow-textarea" rows="6" data-memo="summary" data-key="${esc(char.avatar)}" placeholder="${esc(t('summary_empty_ph'))}" aria-label="${esc(t('sec_summary'))}"${busy ? ' readonly' : ''}>${esc(s.charSummaries[char.avatar]?.text || '')}</textarea>
+            <div class="iow-btns iow-btns-1"><button type="button" class="iow-btn-main" data-act="makeSummary"${busy ? ' disabled' : ''}>${esc(busy ? t('summary_making') : t(has ? 'btn_remake_summary' : 'btn_make_summary'))}</button></div>`;
+    }
+    return `${header(t('memo_title'), { back: true, gear: false })}
+        <div class="iow-body iow-settings">
+        <div class="iow-desc" style="margin:6px 0 2px">${esc(t('memo_saved'))}</div>
+        <div class="iow-row iow-row-col">${pnote}</div>
+        <div class="iow-row iow-row-col">${summary}</div>
+        </div>`;
+}
+
 function renderFailed() {
     return `${header(t('failed_title'))}
         <div class="iow-body">
@@ -507,6 +546,7 @@ function render() {
     const scroll = panel.querySelector('.iow-body')?.scrollTop || 0;
     let html;
     if (view === 'settings') html = renderSettings();
+    else if (view === 'memo') html = renderMemo();
     else if (view === 'failed') html = renderFailed();
     else html = renderRefs();
     panel.innerHTML = html;
@@ -536,7 +576,19 @@ function onPanelClick(e) {
         const act = el.dataset.act;
         if (act === 'close') return closePanel();
         if (act === 'settings') { prevView = view; view = 'settings'; return render(); }
-        if (act === 'back') { view = prevView === 'settings' ? 'refs' : prevView; return render(); }
+        if (act === 'back') {
+            if (view === 'memo') view = 'settings';
+            else view = prevView === 'settings' || prevView === 'memo' ? 'refs' : prevView;
+            return render();
+        }
+        // Quick settings → Edit opens the notes inside the panel (the Extensions panel keeps its own boxes).
+        if (act === 'openPersonaNote' || act === 'openSummarySettings') {
+            view = 'memo';
+            render();
+            const body = panel.querySelector('.iow-body');
+            if (body) body.scrollTop = 0;
+            return;
+        }
         if (act === 'showLast') {
             if (!data.lastRun) return;
             prevView = 'settings';
@@ -594,5 +646,17 @@ function onPanelInput(e) {
     }
     if (el.matches('input[data-set]')) {
         applySetting(el.dataset.set, el.value);
+        return;
+    }
+    if (el.matches('textarea[data-memo]')) {
+        // Saved as typed, into the same place the Extensions panel uses. The panel is not redrawn (keeps the caret).
+        const s = getSettings();
+        const store = el.dataset.memo === 'persona' ? s.personaNotes : s.charSummaries;
+        const key = el.dataset.key;
+        if (!key) return;
+        if (el.value.trim()) store[key] = { text: el.value, updated: Date.now() };
+        else delete store[key];
+        saveSettings();
+        notifySettingsChanged('panel');
     }
 }

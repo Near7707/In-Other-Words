@@ -433,3 +433,25 @@
 /* v0.2.5 */
 #iow_panel .iow-row.iow-row-flat { padding: 0; border-bottom: none; }
 #iow_panel button.iow-btn-main.iow-dim { opacity: 0.5; }
+#iow_panel textarea.iow-textarea {
+    width: 100%;
+    min-height: 120px;
+    max-height: 45vh;
+    resize: vertical;
+    margin: 2px 0 0 !important;
+    border: 1px solid var(--iow-border) !important;
+    border-radius: 10px !important;
+    background: var(--iow-field) !important;
+    box-shadow: inset 0 0 0 1000px var(--iow-field) !important;
+    color: var(--iow-text) !important;
+    -webkit-text-fill-color: var(--iow-text) !important;
+    font-size: 16px !important;
+    line-height: 1.4;
+    font-family: inherit;
+    padding: 8px 12px !important;
+    box-sizing: border-box;
+    overscroll-behavior: contain;
+}
+#iow_panel textarea.iow-textarea::placeholder { color: var(--iow-muted); -webkit-text-fill-color: var(--iow-muted); }
+#iow_panel textarea.iow-textarea[readonly] { opacity: 0.6; }
+#iow_panel .iow-btns.iow-btns-1 { grid-template-columns: 1fr; }

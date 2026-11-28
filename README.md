@@ -22,6 +22,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
   - A **persona note** is kept for each persona and added for the one you are using: how this character speaks, how they address people, words they like.
   - **Speaking styles** are named instructions (e.g. *Calm*, *Playful*) you switch between scenes from quick settings or the panel after translating.
   - Order: extra instructions (all chats) → persona note → style. The later one wins.
+  - In quick settings, **Edit** opens the persona note and character summary right in the panel. They save as you type.
 - **Translation notes.** Describe what a term is and how it is used (e.g. *a folding fan that is snapped open and flicked shut*), with keywords. When a keyword shows up, the note is used.
 - **Shows what it used.** After a translation, tap the button again to see what was used and roughly how many tokens were sent. From there: switch the mode for just this message, add a one-time instruction, **Redo**, **Undo** (back to your original), **Sent prompt**.
 - **Safe by default.**
@@ -110,6 +111,7 @@ AGPL-3.0
   - **페르소나 메모**: 페르소나마다 하나씩 두고, 지금 쓰는 페르소나의 메모가 들어가요. 말투·호칭·자주 쓰는 말을 적어요.
   - **말투 프리셋**: 이름 붙인 말투(예: *차분하게*, *장난스럽게*)를 만들어 두고 빠른 설정이나 번역 후 확인창에서 장면마다 바꿔요.
   - 순서: 추가 지시(모든 채팅) → 페르소나 메모 → 말투. 뒤쪽이 이겨요.
+  - 빠른 설정에서 **고치기**를 누르면 창 안에서 페르소나 메모와 캐릭터 요약을 바로 고칠 수 있어요. 쓰는 대로 저장돼요.
 - **번역 노트.** 용어가 무엇이고 어떻게 쓰는지 적어 두고 키워드를 달아 두면, 키워드가 나올 때 참고해요.
   - 예: *펼칠 때 탁 소리가 나고 휙 접어 휘두르는 부채*.
 - **무엇을 참고했는지 보여 줘요.** 번역이 끝나고 버튼을 다시 누르면 참고한 것과 대략의 토큰 수가 나와요. 거기서 이번 글만 방식을 바꾸거나 지시를 더해서 **다시 번역**하고, **되돌리기**(원문으로), **보낸 내용**을 누를 수 있어요.
