@@ -1,5 +1,5 @@
 import { t, setLanguage } from './i18n.js';
-import { getSettings, saveSettings, notifySettingsChanged, onSettingsChanged, TARGET_LANGUAGES, VERSION, clampInt } from './settings.js';
+import { getSettings, saveSettings, notifySettingsChanged, onSettingsChanged, TARGET_LANGUAGES, VERSION, clampInt, badMark } from './settings.js';
 import { profileOptions } from './panel.js';
 import { getCurrentCharacter, isGroupChat } from './refs.js';
 import { esc, confirmPopup, toast, uid, isDarkTheme } from './util.js';
@@ -29,6 +29,11 @@ function opt(value, label, current) {
 
 function check(key, on, label) {
     return `<label class="checkbox_label"><input type="checkbox" data-set="${key}"${on ? ' checked' : ''}><span>${esc(label)}</span></label>`;
+}
+
+function markWarning(mark) {
+    const why = badMark(mark);
+    return why ? t(why) + ' ' + t('mark_fallback') : '';
 }
 
 function renderSummary() {
@@ -98,11 +103,21 @@ export function renderExtSettings() {
             <h4>${esc(t('sec_translation'))}</h4>
             <label>${esc(t('set_target'))}</label>
             <select class="text_pole iow-ext-select" data-set="targetLanguage">${targetOpts}</select>
-            ${s.targetLanguage === '__custom' ? `<input type="text" class="text_pole" data-set="customTarget" value="${esc(s.customTarget)}" placeholder="${esc(t('set_target_custom'))}">` : ''}
+            ${s.targetLanguage === '__custom' ? `<input type="text" class="text_pole" data-set="customTarget" value="${esc(s.customTarget)}" placeholder="${esc(t('set_target_custom_ph'))}">` : ''}
+            <label>${esc(t('mode'))}</label>
+            <select class="text_pole iow-ext-select" data-set="mode">${opt('auto', t('mode_auto'), s.mode)}${opt('translate', t('mode_translate'), s.mode)}${opt('interpret', t('mode_interpret'), s.mode)}</select>
+            <div class="iow-hint">${esc(t('mode_set_desc'))}</div>
+            ${s.mode === 'auto' ? `<label>${esc(t('set_auto_mode'))}</label>
+            <select class="text_pole iow-ext-select" data-set="autoMode">${opt('interpret', t('mode_interpret'), s.autoMode)}${opt('translate', t('mode_translate'), s.autoMode)}</select>` : ''}
             <label>${esc(t('set_profile'))}</label>
             <select class="text_pole iow-ext-select" data-set="profileId">${profiles}</select>
             <label>${esc(t('set_after'))}</label>
             <select class="text_pole iow-ext-select" data-set="afterTranslate">${opt('input', t('after_input'), s.afterTranslate)}${opt('send', t('after_send'), s.afterTranslate)}</select>
+            <div class="iow-hint">${esc(t('after_desc'))}</div>
+            <label>${esc(t('set_mark'))}</label>
+            <input type="text" class="text_pole" data-set="instructionMark" value="${esc(s.instructionMark)}" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <div class="iow-hint">${esc(t('set_mark_desc'))}</div>
+            <div class="iow-hint iow-warn" data-mark-warn>${esc(markWarning(s.instructionMark))}</div>
             <label>${esc(t('set_max_tokens'))}</label>
             <input type="number" class="text_pole" min="100" max="8000" step="100" data-set="maxTokens" value="${s.maxTokens}">
 
@@ -182,7 +197,7 @@ function onChange(e) {
     if (!key) return;
     setValue(key, el);
     // Structural changes need a re-render here too.
-    const rerender = ['targetLanguage', 'uiLanguage', 'buttonPlace'].includes(key);
+    const rerender = ['targetLanguage', 'uiLanguage', 'buttonPlace', 'mode'].includes(key);
     notifySettingsChanged(rerender ? 'ext-structure' : 'ext');
 }
 
@@ -190,6 +205,10 @@ function onInput(e) {
     const el = e.target;
     if (el.dataset?.set && (el.tagName === 'TEXTAREA' || el.type === 'text')) {
         setValue(el.dataset.set, el);
+        if (el.dataset.set === 'instructionMark') {
+            const warn = root.querySelector('[data-mark-warn]');
+            if (warn) warn.textContent = markWarning(el.value);
+        }
         notifySettingsChanged('ext');
         return;
     }

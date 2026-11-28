@@ -1,5 +1,5 @@
 import { t, setLanguage } from './i18n.js';
-import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt } from './settings.js';
+import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark } from './settings.js';
 import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom } from './util.js';
 import { getCurrentCharacter, isGroupChat } from './refs.js';
 
@@ -32,6 +32,7 @@ export function openPanel(which, payload) {
         panel.addEventListener('click', onPanelClick);
         panel.addEventListener('change', onPanelChange);
         panel.addEventListener('input', onPanelInput);
+        panel.addEventListener('keydown', onPanelKey);
         document.body.appendChild(panel);
         document.addEventListener('pointerdown', onOutsideDown, true);
         document.addEventListener('click', onOutsideClick, true);
@@ -244,15 +245,46 @@ function renderRefs() {
     const turns = Math.ceil(refs.recent.length / 2);
     return `${header(t('panel_title'))}
         <div class="iow-body">
+        ${modeBlock(run)}
         ${refRow(Boolean(refs.persona || refs.character), t(refs.group ? 'row_people_group' : 'row_people'), people.join(' · ') || t('ref_off'))}
         ${refRow(refs.entries.length > 0, refs.entries.length ? t('row_lore', { n: refs.entries.length }) : t('row_lore_none'), lore || '—')}
         ${refRow(turns > 0, t('row_recent', { n: turns }), tokens ? t('row_tokens', { n: Number(tokens).toLocaleString() }) : '—')}
+        ${instructionBlock(run)}
         <div class="iow-btns">
             <button type="button" class="iow-btn-main" data-act="retranslate">${esc(t('btn_retranslate'))}</button>
             <button type="button" class="iow-btn-main" data-act="undo">${esc(t('btn_undo'))}</button>
             <button type="button" class="iow-btn-main" data-act="viewsent">${esc(t('btn_view_sent'))}</button>
         </div>
         </div>`;
+}
+
+export function modeName(mode) {
+    return t(mode === 'interpret' ? 'mode_interpret' : mode === 'translate' ? 'mode_translate' : 'mode_auto');
+}
+
+function modeSeg(current, attr) {
+    return `<div class="iow-seg iow-seg-3" role="radiogroup">${['auto', 'translate', 'interpret'].map(m =>
+        `<button type="button" role="radio" aria-checked="${m === current}" class="${m === current ? 'on' : ''}" ${attr}="${m}">${esc(modeName(m))}</button>`).join('')}</div>`;
+}
+
+/** Mode buttons in the confirm panel: another mode redoes this message that way. */
+function modeBlock(run) {
+    const current = run.how === 'auto' ? 'auto' : run.mode;
+    const key = run.how === 'auto' ? 'mode_used_auto' : run.how === 'once' ? 'mode_used_once' : 'mode_used_fixed';
+    return `<div class="iow-row iow-row-col">
+        <div class="iow-name">${esc(t('mode'))}</div>
+        ${modeSeg(current, 'data-act="pickMode" data-val')}
+        <div><div class="iow-desc">${esc(t(key, { mode: modeName(run.mode) }))}</div><div class="iow-desc">${esc(t('mode_pick_hint'))}</div></div>
+    </div>`;
+}
+
+function instructionBlock(run) {
+    const badge = run.instructionFromText ? `<span class="iow-badge">${esc(t('instr_from_text', { mark: instructionMark() }))}</span>` : '';
+    return `<div class="iow-row iow-row-col">
+        <div class="iow-name-line"><div class="iow-name">${esc(t('instr'))}</div>${badge}</div>
+        <input type="text" class="iow-input" data-instr value="${esc(run.instruction || '')}" placeholder="${esc(t('instr_ph'))}" aria-label="${esc(t('instr'))}" enterkeyhint="go">
+        <div class="iow-desc">${esc(t('instr_desc'))}</div>
+    </div>`;
 }
 
 function summaryRow(s) {
@@ -297,13 +329,19 @@ function renderSettings() {
         <div class="iow-cap">${esc(t('qs_cap_translation'))}</div>
         <div class="iow-card">
             <div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_target'))}</div></div>${select('targetLanguage', languageOptions(s), s.targetLanguage, t('set_target'))}</div>
-            ${s.targetLanguage === '__custom' ? `<div class="iow-row"><input type="text" class="iow-input" data-set="customTarget" value="${esc(s.customTarget)}" placeholder="${esc(t('set_target_custom'))}" aria-label="${esc(t('set_target_custom'))}"></div>` : ''}
+            ${s.targetLanguage === '__custom' ? `<div class="iow-row"><input type="text" class="iow-input" data-set="customTarget" value="${esc(s.customTarget)}" placeholder="${esc(t('set_target_custom_ph'))}" aria-label="${esc(t('set_target_custom'))}"></div>` : ''}
+            <div class="iow-row iow-row-col"><div class="iow-name">${esc(t('mode'))}</div>
+                ${modeSeg(s.mode, 'data-seg="mode" data-val')}
+                <div class="iow-desc">${esc(t('mode_set_desc'))}</div>
+            </div>
+            ${s.mode === 'auto' ? `<div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_auto_mode'))}</div><div class="iow-desc">${esc(t('set_auto_mode_desc'))}</div></div>${select('autoMode', [{ value: 'interpret', label: t('mode_interpret') }, { value: 'translate', label: t('mode_translate') }], s.autoMode, t('set_auto_mode'))}</div>` : ''}
             <div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_profile'))}</div><div class="iow-desc">${esc(t('set_profile_desc'))}</div></div>${select('profileId', profileOptions(s), s.profileId, t('set_profile'))}</div>
             <div class="iow-row iow-row-col"><div class="iow-name">${esc(t('set_after'))}</div>
                 <div class="iow-seg" role="radiogroup">
                     <button type="button" role="radio" aria-checked="${s.afterTranslate === 'input'}" class="${s.afterTranslate === 'input' ? 'on' : ''}" data-seg="afterTranslate" data-val="input">${esc(t('after_input'))}</button>
                     <button type="button" role="radio" aria-checked="${s.afterTranslate === 'send'}" class="${s.afterTranslate === 'send' ? 'on' : ''}" data-seg="afterTranslate" data-val="send">${esc(t('after_send'))}</button>
                 </div>
+                <div class="iow-desc">${esc(t('after_desc'))}</div>
             </div>
         </div>
         <div class="iow-cap">${esc(t('qs_cap_refs'))}</div>
@@ -366,7 +404,7 @@ function onPanelClick(e) {
         if (act === 'close') return closePanel();
         if (act === 'settings') { prevView = view; view = 'settings'; return render(); }
         if (act === 'back') { view = prevView === 'settings' ? 'refs' : prevView; return render(); }
-        return actions?.[act]?.();
+        return actions?.[act]?.(el.dataset);
     }
     if (el.dataset.set && el.classList.contains('iow-switch')) {
         const key = el.dataset.set;
@@ -393,8 +431,23 @@ function onPanelChange(e) {
     }
 }
 
+function onPanelKey(e) {
+    // Enter in the one-time instruction box redoes the message with it.
+    if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('input[data-instr]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        actions?.retranslate?.();
+    }
+}
+
 function onPanelInput(e) {
     const el = e.target;
+    if (el.matches('input[data-instr]')) {
+        actions?.setInstruction?.(el.value);
+        // the "from ::" badge no longer fits once the box is edited
+        el.closest('.iow-row')?.querySelector('.iow-badge')?.remove();
+        return;
+    }
     if (el.matches('input[data-set]')) {
         applySetting(el.dataset.set, el.value);
     }

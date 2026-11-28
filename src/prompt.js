@@ -1,6 +1,26 @@
 import { getSettings, targetLanguageName } from './settings.js';
 
-function fixedInstructions(lang) {
+function fixedInstructions(lang, mode) {
+    if (mode === 'interpret') {
+        return [
+            `You turn one roleplay message that the user wrote for their own character into natural ${lang}.`,
+            'The user writes fast and loosely: typos, abbreviations, missing spaces, broken grammar, slang, half-sentences and notes to you about how it should feel. Work out what they mean and write it as the line they would have written if they were a fluent native writer.',
+            '',
+            'Rules:',
+            '1. Rebuild the message as a finished scene line in the target language. Reorder and rephrase freely so it reads naturally.',
+            '2. Words that direct the writing rather than happen in the scene (for example "more dramatic", "kind of awkward", "slowly") are not translated. Show them through verb choice, rhythm and wording instead.',
+            '3. Never add actions, results, feelings, sounds, descriptions or dialogue that are not in the source. If something is unclear, choose the narrower reading.',
+            '4. Reference material is only for understanding: who is who, how they relate, and what objects, abilities and names are and how they physically work. Do not copy details from it into the output.',
+            '5. When an object or ability is involved, think about how it actually moves and choose the verb that fits that motion.',
+            '6. When words run together without spaces, or a phrase can be split or read more than one way, take the reading that is most common and fits this scene best (for example Korean "나물좀줘" is usually "나 물 좀 줘", not "나물 좀 줘", unless the scene is about food).',
+            '7. Keep the emotional intensity and the speaker\'s voice and register. Casual stays casual; do not turn it into literary prose.',
+            '8. Avoid stock AI phrasing and the phrases listed under <avoid_phrases>.',
+            '9. Match the point of view (first/third person) and tense of the user\'s earlier messages in <recent_conversation>.',
+            '10. Keep paragraph breaks and the quotation mark and asterisk style of the source. Write ellipses exactly as the source does: ".." stays "..", "..." stays "...", and never turn dots into the single "…" character unless the source uses it.',
+            '11. Use the spellings of names and terms given in the reference material. If a name in the source is an obvious misspelling of a name in the reference material (off by a letter or two, and that person fits the scene), use the reference spelling. Never swap in a different person. Any other name stays as written, in its usual English spelling.',
+            `12. Output only the ${lang} text. No notes, no explanations, no surrounding quotes, no labels. Do not continue the conversation.`,
+        ].join('\n');
+    }
     return [
         `You turn one roleplay message that the user wrote for their own character into natural ${lang}.`,
         `You are not a translation engine. Write what this person, in this scene, would actually say and do if they were a native ${lang} speaker.`,
@@ -21,6 +41,8 @@ function fixedInstructions(lang) {
     ].join('\n');
 }
 
+const INSTRUCTION_RULE = 'If <one_time_instruction> is given, it is the user\'s own request for this message only. Follow it, even where it changes the rules above. Never write the instruction itself into the output.';
+
 function block(tag, text, attrs = '') {
     const body = String(text ?? '').trim();
     if (!body) return '';
@@ -33,17 +55,20 @@ function attr(name, value) {
 
 /**
  * Build chat messages in a cache-friendly order:
- * fixed rules → wording rules → persona → character → lorebook/notes → recent turns → source.
+ * fixed rules (per mode) → wording rules → persona → character → lorebook/notes → recent turns → source.
  * @param {string} source
  * @param {Awaited<ReturnType<import('./refs.js').gatherReferences>>} refs
  */
-export function buildMessages(source, refs) {
+export function buildMessages(source, refs, opts = {}) {
     const s = getSettings();
     const lang = targetLanguageName(s);
+    const mode = opts.mode === 'interpret' ? 'interpret' : 'translate';
+    const instruction = String(opts.instruction ?? '').trim();
 
     const avoid = String(s.avoidPhrases || '').split('\n').map(x => x.trim()).filter(Boolean);
     const systemParts = [
-        fixedInstructions(lang),
+        fixedInstructions(lang, mode),
+        INSTRUCTION_RULE,
         block('avoid_phrases', avoid.map(x => `- ${x}`).join('\n')),
         block('extra_instructions', s.extraInstructions),
     ];
@@ -64,7 +89,11 @@ export function buildMessages(source, refs) {
         userParts.push(block('recent_conversation', body));
     }
     userParts.push(`<source>\n${source}\n</source>`);
-    userParts.push(`Rewrite the text inside <source> as natural ${lang}. Output only the result.`);
+    // Changes every time, so it comes last (keeps the part before it cacheable).
+    if (instruction) userParts.push(block('one_time_instruction', instruction));
+    userParts.push(mode === 'interpret'
+        ? `Work out what the text inside <source> means and write it as a natural ${lang} scene line. Output only the result.`
+        : `Rewrite the text inside <source> as natural ${lang}. Output only the result.`);
 
     return [
         { role: 'system', content: systemParts.filter(Boolean).join('\n\n') },

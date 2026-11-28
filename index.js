@@ -1,8 +1,8 @@
 import { t, setLanguage } from './src/i18n.js';
-import { getSettings, saveSettings, onSettingsChanged, targetLanguageName, VERSION } from './src/settings.js';
+import { getSettings, saveSettings, onSettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
 import { gatherReferences, getCurrentCharacter, buildCardText } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay } from './src/prompt.js';
-import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, TranslateError } from './src/translate.js';
+import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup } from './src/util.js';
@@ -14,10 +14,11 @@ const LOG = '[In Other Words]';
 /** @type {'idle'|'busy'|'done'|'failed'} */
 let state = 'idle';
 let controller = null;
-let lastRun = null; // { source, result, refs, tokens, chatId }
+let lastRun = null; // { source, body, result, refs, tokens, chatId, mode, how, instruction, instructionFromText }
 let lastSent = null; // messages
 let lastError = '';
 let lastFailedSource = '';
+let lastFailedOpts = {}; // { mode, instruction } of the run that failed
 let warnedDouble = false;
 let summaryBusy = false;
 
@@ -66,7 +67,7 @@ function onButtonTap() {
         if (isPanelOpen()) return closePanel();
         return openPanel('refs', { lastRun, lastError });
     }
-    if (state === 'failed') return translate({ source: lastFailedSource || textarea()?.value || '' });
+    if (state === 'failed') return retry();
     return translate();
 }
 
@@ -101,19 +102,29 @@ async function countTokens(messages) {
 }
 
 /**
- * @param {{ source?: string }} [opts] source: translate this instead of the input box (retranslate/retry)
+ * @param {{ source?: string, mode?: 'auto'|'translate'|'interpret', instruction?: string }} [opts]
+ *   source: translate this instead of the input box (redo/retry). It may still hold "::" instructions.
+ *   mode: use this mode just this once ('auto' = work it out).
+ *   instruction: one-time instruction to use instead of the ones written in the text.
  */
 async function translate(opts = {}) {
     if (state === 'busy') return;
     const ta = textarea();
     if (!ta) return;
+    const s = getSettings();
     const startValue = ta.value;
     const source = opts.source ?? startValue;
-    const why = precheck(source);
+    const { body, instruction: written } = splitInstruction(source, instructionMark(s));
+    const instruction = String(opts.instruction ?? written).trim();
+    const why = precheck(body);
     if (why) {
         toast('info', t(why, { lang: targetLanguageName() }));
         return;
     }
+    // Which mode, and how it was chosen (shown in the confirm panel).
+    const asked = opts.mode ?? s.mode;
+    const mode = asked === 'auto' ? s.autoMode : asked;
+    const how = asked === 'auto' ? 'auto' : opts.mode ? 'once' : 'fixed';
     warnDoubleTranslate();
 
     const chatId = currentChatId();
@@ -122,16 +133,17 @@ async function translate(opts = {}) {
     closePanel();
     setState('busy');
     lastFailedSource = source;
+    lastFailedOpts = { mode: opts.mode, instruction: opts.instruction };
 
     try {
-        const refs = await gatherReferences(source);
-        const messages = buildMessages(source, refs);
+        const refs = await gatherReferences(body);
+        const messages = buildMessages(body, refs, { mode, instruction });
         lastSent = messages;
         const raw = await requestCompletion(messages, signal);
         if (signal.aborted) throw new DOMException('aborted', 'AbortError');
-        const result = matchEllipses(source, cleanResult(raw));
+        const result = matchEllipses(body, cleanResult(raw));
         const names = [ctx().name2, refs.character?.name].filter(Boolean);
-        const bad = validateResult(source, result, names);
+        const bad = validateResult(body, result, names);
         if (bad) throw new TranslateError(bad);
 
         if (currentChatId() !== chatId) {
@@ -146,9 +158,10 @@ async function translate(opts = {}) {
         }
         writeInput(result);
         const tokens = await countTokens(messages);
-        lastRun = { source, result, refs, tokens, chatId };
+        lastRun = { source, body, result, refs, tokens, chatId, mode, how, instruction, instructionFromText: Boolean(instruction) && instruction === written.trim() };
         lastError = '';
-        if (getSettings().afterTranslate === 'send') {
+        // Interpret rebuilds the line, so it always waits in the input box for a look first.
+        if (getSettings().afterTranslate === 'send' && mode !== 'interpret') {
             setState('idle');
             setTimeout(() => {
                 const send = document.getElementById('send_but');
@@ -172,9 +185,31 @@ async function translate(opts = {}) {
     }
 }
 
+function retry() {
+    return translate({ source: lastFailedSource || textarea()?.value || '', ...lastFailedOpts });
+}
+
+/** Redo the last message, keeping a mode picked just for it and the instruction box as it is now. */
+function redo(mode) {
+    if (!lastRun) return;
+    let keep = mode ?? (lastRun.how === 'once' ? lastRun.mode : undefined);
+    if (keep === getSettings().mode) keep = undefined; // same as the usual mode: not a one-off
+
+    translate({ source: lastRun.source, mode: keep, instruction: lastRun.instruction });
+}
+
 const actions = {
-    retranslate: () => translate({ source: lastRun?.source }),
-    retry: () => translate({ source: lastFailedSource || textarea()?.value || '' }),
+    retranslate: () => redo(),
+    retry: () => retry(),
+    pickMode: (d) => {
+        if (!lastRun || !['auto', 'translate', 'interpret'].includes(d?.val)) return;
+        redo(d.val);
+    },
+    setInstruction: (value) => {
+        if (!lastRun) return;
+        lastRun.instruction = String(value ?? '');
+        lastRun.instructionFromText = false;
+    },
     undo: () => {
         if (!lastRun) return;
         writeInput(lastRun.source);

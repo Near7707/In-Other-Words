@@ -14,6 +14,36 @@ const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힯]/g;
 const NON_LATIN_LETTER = /[Ѐ-ӿ֐-ۿ฀-๿ᄀ-ᇿ぀-ヿ㄰-㆏㐀-鿿가-힯]/;
 const ANY_LETTER = /\p{L}/u;
 
+/**
+ * Split one-time instructions out of the text. From the mark to the end of that line is an instruction
+ * (only when something follows the mark). A line that was only an instruction is dropped.
+ * @returns {{ body: string, instruction: string }}
+ */
+export function splitInstruction(text, mark) {
+    const notes = [];
+    const lines = [];
+    for (const line of String(text ?? '').split('\n')) {
+        let i = mark ? line.indexOf(mark) : -1;
+        // "12::30" and the like are not instructions
+        while (i > 0 && /\d/.test(line[i - 1]) && /\d/.test(line[i + mark.length] || '')) i = line.indexOf(mark, i + 1);
+        const note = i >= 0 ? line.slice(i + mark.length).trim() : '';
+        if (!note) {
+            lines.push(line);
+            continue;
+        }
+        notes.push(note);
+        const rest = line.slice(0, i).trimEnd();
+        if (rest.trim()) lines.push(rest);
+    }
+    return { body: lines.join('\n').trim(), instruction: notes.join('\n') };
+}
+
+/** True when the text already looks like it is in the target language (Latin-letter targets only). */
+export function looksLikeTarget(text) {
+    const lang = targetLanguageName(getSettings());
+    return LATIN_TARGETS.has(lang) && !NON_LATIN_LETTER.test(String(text ?? ''));
+}
+
 /** Why a text should not be translated, or '' if it should. */
 export function precheck(text) {
     const s = getSettings();

@@ -7,6 +7,11 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 ## What it does
 
 - **One floating button.** Write in your language, tap the ❝ button, and the translated line goes into the input box (or is sent right away, if you choose). Drag the button anywhere; it never covers the input bar. You can also put it in the input bar instead.
+- **Two modes, plus Auto.**
+  - **Translate** keeps your wording and turns it into natural lines.
+  - **Interpret** works out what you meant from quick, messy notes (typos, missing spaces, "make it more dramatic") and writes the finished line. It still never adds things you did not write.
+  - **Auto** (default for new installs) uses your chosen mode for text that is not in the target language, and leaves text already in it alone.
+- **One-time instructions.** Write `::` and an instruction at the end of a line (*I fold the fan shut :: more playful*). It is used for this message only and left out of the result. You can also type one in the panel after translating and redo.
 - **Knows the scene.** Each translation can use:
   - your **persona sheet** (in full),
   - a short **character summary** (made once, editable; the start of the card is used until you make one),
@@ -14,7 +19,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
   - the **recent turns** of the chat, with status/info blocks removed.
 - **Keeps your voice.** It paraphrases where needed, keeps the emotional intensity as written, and never adds actions or feelings that are not in your text. It picks verbs that fit how an object or ability actually moves, based on your notes.
 - **Translation notes.** Describe what a term is and how it is used (e.g. *a folding fan that is snapped open and flicked shut*), with keywords. When a keyword shows up, the note is used.
-- **Shows what it used.** After a translation, tap the button again to see what was used and roughly how many tokens were sent. From there: **Redo**, **Undo** (back to your original), **Sent prompt**.
+- **Shows what it used.** After a translation, tap the button again to see what was used and roughly how many tokens were sent. From there: switch the mode for just this message, add a one-time instruction, **Redo**, **Undo** (back to your original), **Sent prompt**.
 - **Safe by default.**
   - It is a separate request. Nothing is added to your roleplay prompt, and your RP preset and instruct template are not mixed in.
   - If the chat changes or you edit the input box while it works, the result is thrown away.
@@ -35,7 +40,8 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 - **Tap** the ❝ button to translate.
 - **Drag** it to move it.
 - **While translating**, tap again to cancel.
-- **After translating** (green dot), tap to see what was used, redo, or undo.
+- **After translating** (green dot), tap to see what was used, try another mode, add an instruction, redo, or undo.
+- A small letter on the button shows a fixed mode: **T** = Translate, **I** = Interpret. No letter = Auto.
 - **Long-press** (or right-click on PC) for quick settings. You can also open them from the **wand menu → In Other Words**, even when the button is hidden. All settings are in the Extensions panel.
 
 ## Settings
@@ -44,14 +50,16 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 |---|---|
 | Target language | The language to write in. Pick one, or type another. |
 | Connection profile | The model used for translation. |
-| After translating | Put the result in the input box, or send it right away. |
+| Mode | Auto / Translate / Interpret. Auto also has *Mode used by Auto*. |
+| After translating | Put the result in the input box, or send it right away. Interpret always waits in the input box. |
+| One-time instruction mark | `::` by default. Marks already used in roleplay text or macros (`//`, `;;`, `!!`, `~~`, `#`, `{{ }}`…) cannot be used. |
 | Persona / character summary / lorebook / notes | Turn each kind of reference on or off. |
 | Recent turns | How many recent exchanges to include (0–10). |
 | Lorebook & notes max | How many matching entries to include. Notes come first. |
 | Character summary | Make, edit or remake the short version of the current character. |
 | Translation notes | Name, target-language term, what it is, how it is used, keywords. |
 | Phrases to avoid / extra instructions | Wording rules sent with every translation. |
-| Button position | Floating (drag to move) or in the input bar (left). Reset puts it back above the input bar. |
+| Button position | Floating (drag to move) or in the input bar (left). Phones and wide screens keep their own spot; reset moves back only the one you are using. |
 | Language | Interface language: Auto (SillyTavern) / English / 한국어. |
 
 ### Tips
@@ -63,7 +71,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 
 - Needs a recent SillyTavern (latest release or staging) with the built-in Connection Manager.
 - Another extension or SillyTavern's own Chat Translation set to translate your input automatically can translate the message a second time. In Other Words shows a warning if it notices this.
-- Coming later: interpret mode (rough notes → full line), one-off instructions with `::`, auto mode, correction & study mode, review notes, character summaries in group chats.
+- Coming later: correction & study mode (for text you write in the target language), review notes, character summaries in group chats.
 
 ## License
 
@@ -80,6 +88,11 @@ AGPL-3.0
 - **떠 있는 버튼 하나.** 내 언어로 쓰고 ❝ 버튼을 누르면, 번역한 글이 입력칸에 들어가요. 설정하면 바로 보낼 수도 있어요.
   - 버튼은 끌어서 원하는 곳으로 옮길 수 있고, 입력줄은 가리지 않아요.
   - 설정에서 입력줄 안(왼쪽)에 넣을 수도 있어요.
+- **방식 두 가지와 자동.**
+  - **번역**: 쓴 말을 살려서 자연스러운 대사로 옮겨요.
+  - **통역**: 오타·띄어쓰기 없음·"좀 더 극적으로" 같은 메모가 섞여도 뜻을 알아듣고 완성된 문장으로 써요. 쓰지 않은 내용은 넣지 않아요.
+  - **자동**(새로 설치하면 기본): 대상 언어가 아닌 글은 고른 방식으로 옮기고, 대상 언어로 쓴 글은 그대로 둬요.
+- **일회성 지시.** 줄 끝에 `::`와 지시를 쓰면(*부채를 접고 다가가 :: 더 장난스럽게*) 그 글에만 쓰고 결과에서는 빼요. 번역 후 확인창에서 지시를 적고 다시 번역할 수도 있어요.
 - **장면을 알고 옮겨요.** 번역할 때마다 이런 것을 참고할 수 있어요.
   - **페르소나 시트**: 전체를 보내요.
   - **캐릭터 요약**: 한 번 만들어 두고 고칠 수 있어요. 요약이 없으면 카드 앞부분을 써요.
@@ -88,7 +101,7 @@ AGPL-3.0
 - **내 말투를 살려요.** 필요하면 의역하되 감정 강도는 그대로 두고, 원문에 없는 행동이나 감정은 넣지 않아요. 노트를 보고 물건·능력이 실제로 움직이는 방식에 맞는 동사를 골라요.
 - **번역 노트.** 용어가 무엇이고 어떻게 쓰는지 적어 두고 키워드를 달아 두면, 키워드가 나올 때 참고해요.
   - 예: *펼칠 때 탁 소리가 나고 휙 접어 휘두르는 부채*.
-- **무엇을 참고했는지 보여 줘요.** 번역이 끝나고 버튼을 다시 누르면 참고한 것과 대략의 토큰 수가 나와요. 거기서 **다시 번역**, **되돌리기**(원문으로), **보낸 내용**을 누를 수 있어요.
+- **무엇을 참고했는지 보여 줘요.** 번역이 끝나고 버튼을 다시 누르면 참고한 것과 대략의 토큰 수가 나와요. 거기서 이번 글만 방식을 바꾸거나 지시를 더해서 **다시 번역**하고, **되돌리기**(원문으로), **보낸 내용**을 누를 수 있어요.
 - **안전하게 작동해요.**
   - 따로 하는 AI 호출이라서 RP 프롬프트에는 아무것도 넣지 않아요. RP 프리셋과 지시 템플릿도 섞지 않아요.
   - 번역 중에 채팅방이 바뀌거나 입력칸을 고치면 결과를 버려요.
@@ -109,7 +122,10 @@ AGPL-3.0
 - ❝ 버튼을 **누르면** 번역해요.
 - **끌면** 버튼을 옮겨요.
 - **번역 중**에 다시 누르면 취소돼요.
-- **번역 후**(초록 점)에 누르면 참고한 것·다시 번역·되돌리기가 나와요.
+- **번역 후**(초록 점)에 누르면 참고한 것·방식 바꾸기·이번만 지시·다시 번역·되돌리기가 나와요.
+- 버튼의 작은 글자는 고정 방식이에요: **번** = 번역, **통** = 통역. 글자가 없으면 자동이에요.
+- 통역은 바로 보내기로 설정해도 입력칸에 먼저 넣어요.
+- 버튼 위치는 폰과 넓은 화면(PC)이 따로 기억해요.
 - **길게 누르면**(PC는 오른쪽 클릭) 빠른 설정이 열려요. **마법봉 메뉴 → In Other Words**에서도 열 수 있어서, 버튼을 숨겨도 괜찮아요. 전체 설정은 확장 설정에 있어요.
 
 ### 참고
@@ -117,4 +133,5 @@ AGPL-3.0
 - 키워드는 글에 적힌 모양 그대로 찾아요. 문장에 실제로 나오는 모양으로 적어 주세요. 한 글자 키워드는 거의 모든 문장에 걸려요.
 - 생각 과정을 출력하는 모델은 답에 그 내용이 섞일 수 있어요. 그러면 결과를 버리고 원문을 그대로 둬요.
 - 입력을 자동으로 번역하는 다른 확장이나 실리태번 기본 채팅 번역이 켜져 있으면 두 번 번역될 수 있어요. 그런 설정을 발견하면 알려 줘요.
-- 다음에 나올 것: 통역 방식(두서없이 쓴 글 → 장면 문장), `::` 일회성 지시, 자동 방식, 교정·공부 모드, 복습 노트, 그룹 채팅 캐릭터 요약.
+- `::` 대신 다른 기호를 확장 설정에서 고를 수 있어요. RP 글·매크로에서 쓰는 기호(`//`, `;;`, `!!`, `~~`, `#`, `{{ }}` 등)는 쓸 수 없어요.
+- 다음에 나올 것: 교정·공부 모드(대상 언어로 직접 쓴 글), 복습 노트, 그룹 채팅 캐릭터 요약.

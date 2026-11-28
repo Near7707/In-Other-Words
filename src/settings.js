@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.1.9';
+export const VERSION = '0.2.0';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -19,6 +19,25 @@ export const TARGET_LANGUAGES = [
 // Languages written mostly in Latin letters: used to tell "already in the target language".
 export const LATIN_TARGETS = new Set(['English', 'Spanish', 'French', 'German', 'Portuguese', 'Italian']);
 
+export const MODES = ['auto', 'translate', 'interpret'];
+
+// Marks that already mean something in roleplay text, macros or markdown.
+const BLOCKED_MARKS = ['//', ';;', '!!', '~~', '{{', '}}', '#', '...', '..', '--', '**', '__', '``'];
+
+/** Why an instruction mark cannot be used, or '' if it is fine. */
+export function badMark(mark) {
+    const m = String(mark ?? '');
+    if ([...m].length < 2) return 'mark_short';
+    if (/\s/.test(m)) return 'mark_space';
+    if (m.startsWith('/') || m.startsWith('#') || /[*"`<>{}\p{L}\p{N}]/u.test(m) || BLOCKED_MARKS.some(b => m.includes(b))) return 'mark_taken';
+    return '';
+}
+
+/** The mark in use: the saved one, or "::" when the saved one cannot be used. */
+export function instructionMark(s = getSettings()) {
+    return badMark(s.instructionMark) ? '::' : s.instructionMark;
+}
+
 const DEFAULT_AVOID = [
     'a testament to',
     'barely above a whisper',
@@ -36,6 +55,9 @@ export const defaults = Object.freeze({
     customTarget: '',
     profileId: '',
     afterTranslate: 'input', // 'input' | 'send'
+    mode: 'auto', // 'auto' | 'translate' | 'interpret' (people who used 0.1.x keep 'translate')
+    autoMode: 'interpret', // what Auto uses for text that is not in the target language
+    instructionMark: '::',
     usePersona: true,
     useCharSummary: true,
     useLorebook: true,
@@ -56,6 +78,8 @@ export function getSettings() {
         all[EXT_KEY] = structuredClone(defaults);
     }
     const s = all[EXT_KEY];
+    // Settings from before modes existed: keep translating the way they did.
+    if (!('mode' in s)) s.mode = 'translate';
     for (const [k, v] of Object.entries(defaults)) {
         if (!(k in s)) s[k] = structuredClone(v);
     }
@@ -63,6 +87,9 @@ export function getSettings() {
     if (!Array.isArray(s.notes)) s.notes = [];
     if (s.buttonPlace !== 'bar') s.buttonPlace = 'float';
     s.floatPos = migrateFloatPos(s.floatPos);
+    if (!MODES.includes(s.mode)) s.mode = 'auto';
+    if (s.autoMode !== 'translate') s.autoMode = 'interpret';
+    if (typeof s.instructionMark !== 'string') s.instructionMark = defaults.instructionMark;
     s.recentTurns = clampInt(s.recentTurns, 0, 10, defaults.recentTurns);
     s.maxEntries = clampInt(s.maxEntries, 0, 10, defaults.maxEntries);
     s.maxTokens = clampInt(s.maxTokens, 100, 8000, defaults.maxTokens);
