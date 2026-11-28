@@ -143,9 +143,9 @@ function placePanel() {
     let height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
     let top = bottomEdge - height;
     if (isWideScreen() && view === 'settings') {
-        // PC: quick settings float in the middle, up to 80% of the screen tall.
+        // PC: quick settings float in the middle, up to 90% of the screen tall.
         const room = screenBottom - topEdge;
-        maxH = Math.max(160, Math.min(room, Math.round(area.height * 0.8)));
+        maxH = Math.max(160, Math.min(room, Math.round(area.height * 0.9)));
         height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
         top = Math.max(topEdge, area.top + (area.height - height) / 2);
     }
