@@ -6,11 +6,9 @@ import { precheck, requestCompletion, cleanResult, validateResult, TranslateErro
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshProfileSelects } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup } from './src/util.js';
+import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
 
 const LOG = '[In Other Words]';
-const ICON_GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"></path></svg>';
-const ICON_STOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
-const ICON_ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path></svg>';
 
 /** @type {'idle'|'busy'|'done'|'failed'} */
 let state = 'idle';
@@ -49,73 +47,16 @@ function writeInput(text) {
 // ---------------- button ----------------
 
 function ensureButton() {
-    let btn = document.getElementById('iow_button');
-    const s = getSettings();
-    if (!s.showButton) {
-        btn?.remove();
-        return null;
-    }
-    if (btn) return btn;
-    const right = document.getElementById('rightSendForm');
-    if (!right) return null;
-    btn = document.createElement('div');
-    btn.id = 'iow_button';
-    btn.className = 'iow-send-btn interactable';
-    btn.setAttribute('role', 'button');
-    btn.tabIndex = 0;
-    const send = document.getElementById('send_but');
-    if (send && send.parentElement === right) right.insertBefore(btn, send);
-    else right.appendChild(btn);
-    bindButton(btn);
-    renderButton();
-    return btn;
+    return ensureButtonIn(state);
 }
 
 function renderButton() {
-    const btn = document.getElementById('iow_button');
-    if (!btn) return;
-    btn.dataset.state = state;
-    const icon = state === 'busy' ? ICON_STOP : state === 'failed' ? ICON_ALERT : ICON_GLOBE;
-    btn.innerHTML = `${icon}<span class="iow-dot"></span>`;
-    const label = state === 'busy' ? t('btn_cancel') : state === 'done' ? t('btn_done') : state === 'failed' ? t('btn_failed') : t('btn_translate');
-    btn.title = `${label} · ${t('btn_hold_hint')}`;
-    btn.setAttribute('aria-label', label);
+    renderButtonIn(state);
 }
 
 function setState(next) {
     state = next;
     renderButton();
-}
-
-function bindButton(btn) {
-    let pressTimer = null;
-    let longPressed = false;
-    const clear = () => { clearTimeout(pressTimer); pressTimer = null; };
-    btn.addEventListener('pointerdown', () => {
-        longPressed = false;
-        clear();
-        pressTimer = setTimeout(() => {
-            longPressed = true;
-            openPanel('settings', { lastRun, lastError });
-        }, 550);
-    });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, clear);
-    btn.addEventListener('contextmenu', e => {
-        e.preventDefault();
-        openPanel('settings', { lastRun, lastError });
-    });
-    btn.addEventListener('click', e => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (longPressed) { longPressed = false; return; }
-        onButtonTap();
-    });
-    btn.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onButtonTap();
-        }
-    });
 }
 
 function onButtonTap() {
@@ -245,6 +186,7 @@ const actions = {
         textPopup(t('view_sent_title'), messagesForDisplay(lastSent));
     },
     makeSummary: () => makeSummary(),
+    resetButton: () => resetFloatPosition(),
 };
 
 async function makeSummary() {
@@ -325,6 +267,7 @@ function init() {
     const s = getSettings();
     setLanguage(s.uiLanguage);
     reloadStyleWithVersion();
+    initButton({ tap: onButtonTap, hold: () => openPanel('settings', { lastRun, lastError }) });
     initPanel(actions);
     initExtSettings(actions);
     ensureButton();

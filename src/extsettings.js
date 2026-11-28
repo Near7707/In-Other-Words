@@ -132,6 +132,9 @@ export function renderExtSettings() {
 
             <h4>${esc(t('sec_screen'))}</h4>
             ${check('showButton', s.showButton, t('set_show_button'))}
+            <label>${esc(t('set_button_place'))}</label>
+            <select class="text_pole iow-ext-select" data-set="buttonPlace">${opt('float', t('place_float'), s.buttonPlace)}${opt('bar', t('place_bar'), s.buttonPlace)}</select>
+            ${s.buttonPlace === 'float' ? `<div class="iow-ext-btns"><div class="menu_button" data-act="resetButton">${esc(t('btn_reset_pos'))}</div></div>` : ''}
             <label>${esc(t('set_language'))}</label>
             <select class="text_pole iow-ext-select" data-set="uiLanguage">${opt('auto', t('lang_auto'), s.uiLanguage)}${opt('en', 'English', s.uiLanguage)}${opt('ko', '한국어', s.uiLanguage)}</select>
             <div class="iow-ext-foot">
@@ -179,7 +182,7 @@ function onChange(e) {
     if (!key) return;
     setValue(key, el);
     // Structural changes need a re-render here too.
-    const rerender = ['targetLanguage', 'uiLanguage'].includes(key);
+    const rerender = ['targetLanguage', 'uiLanguage', 'buttonPlace'].includes(key);
     notifySettingsChanged(rerender ? 'ext-structure' : 'ext');
 }
 
@@ -215,6 +218,7 @@ async function onClick(e) {
     const s = getSettings();
     if (act === 'viewsent') return actions?.viewsent?.();
     if (act === 'makeSummary') return actions?.makeSummary?.();
+    if (act === 'resetButton') return actions?.resetButton?.();
     if (act === 'addNote') {
         editingNoteId = uid();
         refreshNotes();

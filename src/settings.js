@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -30,6 +30,8 @@ const DEFAULT_AVOID = [
 export const defaults = Object.freeze({
     format: SETTINGS_FORMAT,
     showButton: true,
+    buttonPlace: 'float', // 'float' | 'bar'
+    floatPos: null, // { v, x, y } centre as a share of the window
     targetLanguage: 'English',
     customTarget: '',
     profileId: '',
@@ -59,6 +61,7 @@ export function getSettings() {
     }
     if (!s.charSummaries || typeof s.charSummaries !== 'object') s.charSummaries = {};
     if (!Array.isArray(s.notes)) s.notes = [];
+    if (s.buttonPlace !== 'bar') s.buttonPlace = 'float';
     s.recentTurns = clampInt(s.recentTurns, 0, 10, defaults.recentTurns);
     s.maxEntries = clampInt(s.maxEntries, 0, 10, defaults.maxEntries);
     s.maxTokens = clampInt(s.maxTokens, 100, 8000, defaults.maxTokens);

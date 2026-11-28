@@ -6,7 +6,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 
 ## What it does
 
-- **One button next to Send.** Write in your language, tap the globe, and the translated line goes into the input box (or is sent right away, if you choose).
+- **One floating button.** Write in your language, tap the ❝ button, and the translated line goes into the input box (or is sent right away, if you choose). Drag the button anywhere; it never covers the input bar. You can also put it in the input bar instead.
 - **Knows the scene.** Each translation can use:
   - your **persona sheet** (in full),
   - a short **character summary** (made once, editable; the start of the card is used until you make one),
@@ -32,7 +32,8 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 
 ## Use
 
-- **Tap** the globe next to Send to translate.
+- **Tap** the ❝ button to translate.
+- **Drag** it to move it.
 - **While translating**, tap again to cancel.
 - **After translating** (green dot), tap to see what was used, redo, or undo.
 - **Long-press** (or right-click on PC) for quick settings. All settings are in the Extensions panel.
@@ -50,6 +51,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 | Character summary | Make, edit or remake the short version of the current character. |
 | Translation notes | Name, target-language term, what it is, how it is used, keywords. |
 | Phrases to avoid / extra instructions | Wording rules sent with every translation. |
+| Button position | Floating (drag to move) or in the input bar (left). Reset puts it back above the input bar. |
 | Language | Interface language: Auto (SillyTavern) / English / 한국어. |
 
 ### Tips
@@ -75,7 +77,9 @@ AGPL-3.0
 
 ### 하는 일
 
-- **보내기 옆 버튼 하나.** 내 언어로 쓰고 지구본을 누르면, 번역한 글이 입력칸에 들어가요. 설정하면 바로 보낼 수도 있어요.
+- **떠 있는 버튼 하나.** 내 언어로 쓰고 ❝ 버튼을 누르면, 번역한 글이 입력칸에 들어가요. 설정하면 바로 보낼 수도 있어요.
+  - 버튼은 끌어서 원하는 곳으로 옮길 수 있고, 입력줄은 가리지 않아요.
+  - 설정에서 입력줄 안(왼쪽)에 넣을 수도 있어요.
 - **장면을 알고 옮겨요.** 번역할 때마다 이런 것을 참고할 수 있어요.
   - **페르소나 시트**: 전체를 보내요.
   - **캐릭터 요약**: 한 번 만들어 두고 고칠 수 있어요. 요약이 없으면 카드 앞부분을 써요.
@@ -102,7 +106,8 @@ AGPL-3.0
 
 ### 쓰는 법
 
-- 보내기 옆 지구본을 **누르면** 번역해요.
+- ❝ 버튼을 **누르면** 번역해요.
+- **끌면** 버튼을 옮겨요.
 - **번역 중**에 다시 누르면 취소돼요.
 - **번역 후**(초록 점)에 누르면 참고한 것·다시 번역·되돌리기가 나와요.
 - **길게 누르면**(PC는 오른쪽 클릭) 빠른 설정이 열려요. 전체 설정은 확장 설정에 있어요.
