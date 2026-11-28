@@ -2,7 +2,7 @@ import { t, setLanguage, getLanguage } from './src/i18n.js';
 import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
 import { gatherReferences, getCurrentCharacter, buildCardText, getPersonaSheet, getRawPersonaSheet, sheetPrint } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay, tidySummary, parseCorrection } from './src/prompt.js';
-import { precheck, looksLikeTarget, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
+import { precheck, judgeLanguage, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNoteBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup, uid } from './src/util.js';
@@ -136,12 +136,14 @@ async function translate(opts = {}) {
         return;
     }
     // Which mode, and how it was chosen (shown in the confirm panel).
-    // Auto corrects text already written in the target language and uses autoMode for the rest.
+    // Auto corrects text in the target language and uses autoMode for other languages.
+    // When it cannot tell (short Latin-letter text), it corrects: correction also puts other-language parts
+    // into the target language, so a wrong guess still ends in the target language.
     const asked = opts.mode ?? s.mode;
-    const inTarget = looksLikeTarget(body);
-    const mode = asked === 'auto' ? (inTarget ? 'correct' : s.autoMode) : asked;
+    const lang = judgeLanguage(body);
+    const mode = asked === 'auto' ? (lang === 'other' ? s.autoMode : 'correct') : asked;
     const how = asked === 'auto' ? 'auto' : opts.mode ? 'once' : 'fixed';
-    if (inTarget && (mode === 'translate' || mode === 'interpret')) {
+    if (lang === 'target' && (mode === 'translate' || mode === 'interpret')) {
         toast('info', t('t_already_target', { lang: targetLanguageName() }));
         return;
     }
@@ -193,7 +195,7 @@ async function translate(opts = {}) {
             id: uid(), time: Date.now(), source, body, result, refs: slimRefs(refs), tokens,
             room: room?.key ?? null, roomName: room?.name ?? '', mode, how, instruction, usedInstruction: instruction,
             pickedMode: undefined, instructionFromText: Boolean(instruction) && instruction === written.trim(),
-            styleId: refs.style?.id ?? '', styleName: refs.style?.name ?? '',
+            styleId: refs.style?.id ?? '', styleName: refs.style?.name ?? '', target: targetLanguageName(),
         };
         if (correcting) {
             Object.assign(lastRun, {

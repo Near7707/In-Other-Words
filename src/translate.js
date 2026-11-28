@@ -38,10 +38,47 @@ export function splitInstruction(text, mark) {
     return { body: lines.join('\n').trim(), instruction: notes.join('\n') };
 }
 
-/** True when the text already looks like it is in the target language (Latin-letter targets only). */
-export function looksLikeTarget(text) {
+// Short, common words that tell Latin-letter languages apart. Shared words count for each language
+// that has them; the distinct ones decide.
+const COMMON_WORDS = {
+    English: 'the and i you he she it it\'s no yes oh okay ok hi hello hey is are was were i\'m don\'t can\'t didn\'t what this that with have has my your not of to in for on just me we they be do did will would there here so but',
+    German: 'ich du und nicht ist bin bist der die das ein eine einen mit mich mir dich dir hab habe hast auf zu auch noch was wie wir ihr sie es kein keine nein ja schon aber doch nur sehr hier jetzt',
+    Spanish: 'el la los las que yo tú es estoy eres soy no sí pero muy por para con una uno qué cómo aquí hola mi me te lo del al está tengo hay esto eso ya',
+    French: 'le la les je tu il elle est suis pas ne et un une des du avec pour que qui c\'est j\'ai mais oui non moi toi très ici ça vous nous',
+    Portuguese: 'o os as eu você não é sou está estou um uma com para que mas muito aqui isso meu minha tenho do da em obrigado também já',
+    Italian: 'il lo gli io tu è sono sei non che un una con per ma molto qui questo mi ti ho hai della del sì ciao anche già',
+};
+const WORD_SETS = Object.fromEntries(Object.entries(COMMON_WORDS).map(([k, v]) => [k, new Set(v.split(' '))]));
+// Letters that belong to one language only.
+const LETTER_HINTS = { German: /[ßäöü]/i, Spanish: /[ñ¿¡]/i, French: /[œçêèëîïûù]/i, Portuguese: /[ãõ]/i };
+
+/** Best guess among the Latin-letter languages, or '' when it is too close or too short to tell. */
+export function guessLatinLanguage(text) {
+    const words = String(text ?? '').toLowerCase().replace(/[’`]/g, '\'').match(/[\p{L}']+/gu) || [];
+    const score = {};
+    for (const lang of Object.keys(WORD_SETS)) {
+        let n = 0;
+        for (const w of words) if (WORD_SETS[lang].has(w)) n++;
+        if (LETTER_HINTS[lang]?.test(text)) n += 2;
+        score[lang] = n;
+    }
+    const ranked = Object.entries(score).sort((a, b) => b[1] - a[1]);
+    const [best, second] = ranked;
+    if (!best || best[1] < 1 || best[1] === second[1]) return '';
+    return best[0];
+}
+
+/**
+ * Is the text in the target language?
+ * 'target' = looks like it, 'other' = another language, 'unknown' = cannot tell (short, or too close).
+ * Only Latin-letter targets are judged; for other targets the answer is always 'other'.
+ */
+export function judgeLanguage(text) {
     const lang = targetLanguageName(getSettings());
-    return LATIN_TARGETS.has(lang) && !NON_LATIN_LETTER.test(String(text ?? ''));
+    if (!LATIN_TARGETS.has(lang) || NON_LATIN_LETTER.test(String(text ?? ''))) return 'other';
+    const guess = guessLatinLanguage(text);
+    if (!guess) return 'unknown';
+    return guess === lang ? 'target' : 'other';
 }
 
 /** Why a text should not be sent at all, or '' if it can be. (Text already in the target language is handled by the mode.) */

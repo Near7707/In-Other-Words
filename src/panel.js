@@ -1,5 +1,5 @@
 import { t, setLanguage } from './i18n.js';
-import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark } from './settings.js';
+import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark, targetLanguageName } from './settings.js';
 import { currentRoomKey, currentPersonaAvatar } from './store.js';
 import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom } from './util.js';
 import { getCurrentCharacter, isGroupChat, sheetState } from './refs.js';
@@ -318,6 +318,7 @@ function renderRefs() {
         ${pastRows}
         ${past ? pastFixes(run) : ''}
         ${study ? studyBlock(run) : ''}
+        ${elsewhere ? '' : targetNote(run)}
         ${elsewhere ? '' : modeBlock(run)}
         ${elsewhere ? '' : strengthBlock(run)}
         ${elsewhere ? '' : styleBlock(run)}
@@ -499,9 +500,20 @@ function modeBlock(run) {
     </div>`;
 }
 
+/** The target language was changed after this result (older results do not know theirs). */
+function targetChanged(run) {
+    return Boolean(run?.target) && run.target !== targetLanguageName();
+}
+
+function targetNote(run) {
+    if (!targetChanged(run)) return '';
+    return `<div class="iow-desc iow-desc-accent" style="margin-top:6px">${esc(t('target_changed', { lang: targetLanguageName(), btn: redoLabel(run) }))}</div>`;
+}
+
 /** Something was changed in the panel that only takes effect after Redo. */
 function redoPending(run) {
     if (!run) return false;
+    if (targetChanged(run)) return true;
     const styleChanged = (getSettings().stylePreset || '') !== (run.styleId || '');
     return Boolean(run.pickedMode) || Boolean(run.pickedStrength) || styleChanged || String(run.instruction ?? '').trim() !== String(run.usedInstruction ?? '').trim();
 }

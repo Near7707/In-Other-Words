@@ -77,7 +77,7 @@ export function slimRefs(refs) {
 
 const KEEP = ['id', 'time', 'source', 'body', 'result', 'refs', 'tokens', 'room', 'roomName', 'mode', 'how', 'instruction',
     'usedInstruction', 'pickedMode', 'instructionFromText', 'styleId', 'styleName',
-    'strength', 'strengthHow', 'pickedStrength', 'study', 'fixes', 'explainMissing'];
+    'strength', 'strengthHow', 'pickedStrength', 'study', 'fixes', 'explainMissing', 'target'];
 
 const FIX_TYPES = ['error', 'awkward', 'taste', 'meaning', 'rendered'];
 
