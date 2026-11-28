@@ -1,7 +1,7 @@
 import { t, setLanguage } from './i18n.js';
-import { getSettings, saveSettings, notifySettingsChanged, onSettingsChanged, TARGET_LANGUAGES, VERSION, clampInt, badMark } from './settings.js';
+import { getSettings, saveSettings, notifySettingsChanged, onSettingsChanged, TARGET_LANGUAGES, VERSION, clampInt, badMark, sheetLimitValue } from './settings.js';
 import { profileOptions } from './panel.js';
-import { getCurrentCharacter, isGroupChat } from './refs.js';
+import { getCurrentCharacter, isGroupChat, sheetState } from './refs.js';
 import { currentPersonaAvatar } from './store.js';
 import { esc, confirmPopup, toast, uid, isDarkTheme } from './util.js';
 
@@ -38,6 +38,19 @@ function markWarning(mark) {
     return why ? t(why) + ' ' + t('mark_fallback') : '';
 }
 
+/** Make summary · Load sheet, then a line when the sheet gets cut or changed after the summary. */
+function summaryButtons(kind, has) {
+    let st = null;
+    try { st = sheetState(kind); } catch { /* ignore */ }
+    let hint = '';
+    if (st?.stale) hint = t('sheet_changed_hint');
+    else if (st?.cut) hint = t('sheet_cut_hint', { n: st.limit });
+    return `<div class="iow-ext-btns">
+            <div class="menu_button" data-act="makeSummary" data-kind="${kind}">${esc(has ? t('btn_remake_summary') : t('btn_make_summary'))}</div>
+            <div class="menu_button" data-act="loadSheet" data-kind="${kind}">${esc(t('btn_load_sheet'))}</div>
+        </div>${hint ? `<div class="iow-hint iow-warn">${esc(hint)}</div>` : ''}`;
+}
+
 function renderSummary() {
     const s = getSettings();
     if (isGroupChat()) return `<div class="iow-hint">${esc(t('summary_group'))}</div>`;
@@ -48,9 +61,7 @@ function renderSummary() {
     return `<div class="iow-hint">${esc(t('summary_for', { name: char.name }))}</div>
         <label>${esc(t('sheet_summary'))}</label>
         <textarea class="text_pole textarea_compact" rows="5" data-summary="${esc(char.avatar)}" placeholder="${esc(t('summary_empty_ph'))}">${esc(saved)}</textarea>
-        <div class="iow-ext-btns">
-            <div class="menu_button" data-act="makeSummary" data-kind="char">${esc(saved ? t('btn_remake_summary') : t('btn_make_summary'))}</div>
-        </div>
+        ${summaryButtons('char', Boolean(saved.trim()))}
         <label>${esc(t('extra_note'))}</label>
         <div class="iow-hint">${esc(t('cnote_desc'))}</div>
         <textarea class="text_pole textarea_compact" rows="3" data-cnote="${esc(char.avatar)}" placeholder="${esc(t('cnote_ph'))}">${esc(note)}</textarea>`;
@@ -68,9 +79,7 @@ function renderPersonaNote() {
         <label>${esc(t('sheet_summary'))}</label>
         <div class="iow-hint">${esc(t('psum_desc'))}</div>
         <textarea class="text_pole textarea_compact" rows="4" data-psum="${esc(avatar)}" placeholder="${esc(t('psum_ph'))}">${esc(summary)}</textarea>
-        <div class="iow-ext-btns">
-            <div class="menu_button" data-act="makeSummary" data-kind="persona">${esc(summary ? t('btn_remake_summary') : t('btn_make_summary'))}</div>
-        </div>
+        ${summaryButtons('persona', Boolean(summary.trim()))}
         <label>${esc(t('extra_note'))}</label>
         <div class="iow-hint">${esc(t('pnote_desc'))}</div>
         <textarea class="text_pole textarea_compact" rows="4" data-pnote="${esc(avatar)}" placeholder="${esc(t('pnote_ph'))}">${esc(saved)}</textarea>`;
@@ -188,6 +197,9 @@ export function renderExtSettings() {
                 <div><label>${esc(t('set_recent'))}</label><input type="number" class="text_pole" min="0" max="10" data-set="recentTurns" value="${s.recentTurns}"></div>
                 <div><label>${esc(t('set_max_entries'))}</label><input type="number" class="text_pole" min="0" max="10" data-set="maxEntries" value="${s.maxEntries}"></div>
             </div>
+            <label>${esc(t('set_sheet_limit'))}</label>
+            <input type="number" class="text_pole" min="0" max="10000" step="500" data-set="sheetLimit" value="${s.sheetLimit}">
+            <div class="iow-hint">${esc(t('set_sheet_limit_desc'))}</div>
 
             <h4 data-iow-sec="summary">${esc(t('sec_summary'))}</h4>
             <div class="iow-hint">${esc(t('summary_desc'))}</div>
@@ -261,6 +273,7 @@ const NUMBER_KEYS = { maxTokens: [100, 8000], recentTurns: [0, 10], maxEntries: 
 function setValue(key, el) {
     const s = getSettings();
     if (el.type === 'checkbox') s[key] = el.checked;
+    else if (key === 'sheetLimit') s[key] = sheetLimitValue(el.value);
     else if (key in NUMBER_KEYS) s[key] = clampInt(el.value, NUMBER_KEYS[key][0], NUMBER_KEYS[key][1], s[key]);
     else s[key] = el.value;
     if (key === 'uiLanguage') setLanguage(el.value);
@@ -273,7 +286,7 @@ function onChange(e) {
     if (!key) return;
     setValue(key, el);
     // Structural changes need a re-render here too.
-    const rerender = ['targetLanguage', 'uiLanguage', 'buttonPlace', 'mode'].includes(key);
+    const rerender = ['targetLanguage', 'uiLanguage', 'buttonPlace', 'mode', 'sheetLimit'].includes(key);
     notifySettingsChanged(rerender ? 'ext-structure' : 'ext');
 }
 
@@ -291,7 +304,7 @@ function onInput(e) {
     if (el.dataset?.summary !== undefined) {
         const s = getSettings();
         const text = el.value;
-        if (text.trim()) s.charSummaries[el.dataset.summary] = { text, updated: Date.now() };
+        if (text.trim()) s.charSummaries[el.dataset.summary] = { ...s.charSummaries[el.dataset.summary], text, updated: Date.now() };
         else delete s.charSummaries[el.dataset.summary];
         saveSettings();
         return;
@@ -300,7 +313,7 @@ function onInput(e) {
         if (el.dataset?.[attr] === undefined) continue;
         const s = getSettings();
         const text = el.value;
-        if (text.trim()) s[key][el.dataset[attr]] = { text, updated: Date.now() };
+        if (text.trim()) s[key][el.dataset[attr]] = { ...s[key][el.dataset[attr]], text, updated: Date.now() };
         else delete s[key][el.dataset[attr]];
         saveSettings();
         notifySettingsChanged('ext');
@@ -332,6 +345,7 @@ async function onClick(e) {
     const s = getSettings();
     if (act === 'viewsent') return actions?.viewsent?.();
     if (act === 'makeSummary') return actions?.makeSummary?.(el.dataset);
+    if (act === 'loadSheet') return actions?.loadSheet?.(el.dataset);
     if (act === 'resetButton') return actions?.resetButton?.();
     if (act === 'addStyle') {
         editingStyleId = uid();

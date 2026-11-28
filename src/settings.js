@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.2.7';
+export const VERSION = '0.2.8';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -65,6 +65,7 @@ export const defaults = Object.freeze({
     recentTurns: 3,
     maxEntries: 3,
     maxTokens: 1500,
+    sheetLimit: 3000, // characters of a persona sheet or card sent when there is no summary (0 = no limit)
     avoidPhrases: DEFAULT_AVOID,
     extraInstructions: '',
     uiLanguage: 'auto', // 'auto' | 'en' | 'ko'
@@ -105,6 +106,7 @@ export function getSettings() {
     s.recentTurns = clampInt(s.recentTurns, 0, 10, defaults.recentTurns);
     s.maxEntries = clampInt(s.maxEntries, 0, 10, defaults.maxEntries);
     s.maxTokens = clampInt(s.maxTokens, 100, 8000, defaults.maxTokens);
+    s.sheetLimit = sheetLimitValue(s.sheetLimit);
     s.format = SETTINGS_FORMAT;
     return s;
 }
@@ -120,6 +122,12 @@ function migrateFloatPos(p) {
 
 export function saveSettings() {
     SillyTavern.getContext().saveSettingsDebounced();
+}
+
+/** 0 means no limit; anything else is kept between 500 and 10000. */
+export function sheetLimitValue(v) {
+    const n = clampInt(v, 0, 10000, defaults.sheetLimit);
+    return n === 0 ? 0 : Math.max(500, n);
 }
 
 export function clampInt(v, min, max, fallback) {

@@ -1,6 +1,6 @@
 import { t, setLanguage } from './src/i18n.js';
 import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
-import { gatherReferences, getCurrentCharacter, buildCardText, getPersonaSheet } from './src/refs.js';
+import { gatherReferences, getCurrentCharacter, buildCardText, getPersonaSheet, getRawPersonaSheet, sheetPrint } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay } from './src/prompt.js';
 import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
@@ -266,6 +266,7 @@ const actions = {
         textPopup(t('view_sent_title'), messagesForDisplay(lastSent));
     },
     makeSummary: (d) => makeSummary(d?.kind === 'persona' ? 'persona' : 'char'),
+    loadSheet: (d) => loadSheet(d?.kind === 'persona' ? 'persona' : 'char'),
     openSummarySettings: () => {
         closePanel();
         openExtSettings('summary');
@@ -283,31 +284,43 @@ const actions = {
     resetButton: () => resetFloatPosition(),
 };
 
+// A sheet this short is usually fine as it is; ask before summarizing it.
+const SHORT_SHEET = 300;
+
+/** Where the summary of the persona or the character in use is kept, and the sheet it comes from. */
+function summaryTarget(kind) {
+    const s = getSettings();
+    if (kind === 'persona') {
+        const key = currentPersonaAvatar();
+        if (!key) return { error: 'pnote_unknown' };
+        let name = 'User';
+        try { name = SillyTavern.getContext().name1 || 'User'; } catch { /* ignore */ }
+        const raw = getRawPersonaSheet();
+        return { key, name, raw, sheet: getPersonaSheet(), store: s.personaSummaries, error: raw ? '' : 'psum_no_sheet' };
+    }
+    const char = getCurrentCharacter();
+    if (!char?.avatar) return { error: 'summary_none_char' };
+    const raw = buildCardText(char, true);
+    return { key: char.avatar, name: char.name, raw, sheet: buildCardText(char), store: s.charSummaries, error: raw ? '' : 'summary_none_char' };
+}
+
+function afterSummarySaved() {
+    saveSettings();
+    refreshSummaryBox();
+    refreshPersonaNoteBox(true);
+    notifySettingsChanged('summary');
+}
+
 /** Make a short summary of the character card or of the persona sheet in use. */
 async function makeSummary(kind = 'char') {
     if (summaryBusy) return;
-    const s = getSettings();
-    let key, name, sheet, store, noneMsg;
-    if (kind === 'persona') {
-        key = currentPersonaAvatar();
-        noneMsg = 'pnote_unknown';
-        if (!key) return toast('info', t(noneMsg));
-        try { name = SillyTavern.getContext().name1 || 'User'; } catch { name = 'User'; }
-        sheet = getPersonaSheet();
-        noneMsg = 'psum_no_sheet';
-        store = s.personaSummaries;
-    } else {
-        const char = getCurrentCharacter();
-        noneMsg = 'summary_none_char';
-        if (!char) return toast('info', t(noneMsg));
-        key = char.avatar;
-        name = char.name;
-        sheet = buildCardText(char);
-        store = s.charSummaries;
-    }
-    if (!sheet) return toast('info', t(noneMsg));
+    const { key, name, raw, sheet, store, error } = summaryTarget(kind);
+    if (error) return toast('info', t(error));
     if (store[key]?.text?.trim()) {
         const ok = await confirmPopup(t('summary_overwrite'));
+        if (!ok) return;
+    } else if (sheet.length <= SHORT_SHEET) {
+        const ok = await confirmPopup(t('summary_short', { n: sheet.length }));
         if (!ok) return;
     }
     summaryBusy = kind;
@@ -316,14 +329,13 @@ async function makeSummary(kind = 'char') {
     try {
         const messages = buildSummaryMessages(name, sheet, kind);
         lastSent = messages;
-        const raw = await requestCompletion(messages, undefined, 800);
-        const text = cleanResult(raw);
+        const res = await requestCompletion(messages, undefined, 800);
+        const text = cleanResult(res);
         if (!text) throw new TranslateError('t_bad_empty');
         // Saved for the character or persona it was made for, even if the chat or persona changed meanwhile.
-        store[key] = { text, updated: Date.now() };
-        saveSettings();
-        refreshSummaryBox();
-        refreshPersonaNoteBox(true);
+        // The sheet fingerprint lets the notes screen say when the sheet was edited afterwards.
+        store[key] = { text, updated: Date.now(), src: sheetPrint(raw) };
+        afterSummarySaved();
         toast('success', t('summary_done'));
     } catch (e) {
         const msg = e instanceof TranslateError ? t(e.code, e.vars) : String(e?.message || e);
@@ -332,6 +344,42 @@ async function makeSummary(kind = 'char') {
         summaryBusy = '';
         refreshPanel();
     }
+}
+
+/** Put the sheet itself into the summary box, to trim by hand. Macros stay as written. */
+async function loadSheet(kind = 'char') {
+    if (summaryBusy) return;
+    const { key, raw, store, error } = summaryTarget(kind);
+    if (error) return toast('info', t(error));
+    if (store[key]?.text?.trim()) {
+        const ok = await confirmPopup(t('sheet_load_overwrite'));
+        if (!ok) return;
+    }
+    store[key] = { text: raw, updated: Date.now(), src: sheetPrint(raw) };
+    afterSummarySaved();
+    refreshPanel();
+    toast('success', t('sheet_loaded'));
+}
+
+/**
+ * A renamed character gets a new avatar file name. Move its summary and note along.
+ * If the new name already has its own, nothing is overwritten (both are kept).
+ */
+function onCharacterRenamed(oldAvatar, newAvatar) {
+    if (!oldAvatar || !newAvatar || oldAvatar === newAvatar) return;
+    const s = getSettings();
+    let moved = false, clash = false;
+    for (const store of [s.charSummaries, s.charNotes]) {
+        if (!store[oldAvatar]) continue;
+        if (store[newAvatar]) { clash = true; continue; }
+        store[newAvatar] = store[oldAvatar];
+        delete store[oldAvatar];
+        moved = true;
+    }
+    if (moved) saveSettings();
+    if (clash) toast('warning', t('rename_clash'));
+    refreshSummaryBox();
+    if (isPanelOpen()) refreshPanel();
 }
 
 // ---------------- setup ----------------
@@ -409,6 +457,7 @@ function init() {
             if (isPanelOpen()) refreshPanel();
         });
     }
+    on(ev.CHARACTER_RENAMED, onCharacterRenamed);
     on(ev.APP_READY, () => { ensureButton(); ensureWandItem(); renderExtSettings(); });
     // Connection profiles can be added, renamed or removed while we run.
     for (const name of [ev.CONNECTION_PROFILE_CREATED, ev.CONNECTION_PROFILE_DELETED, ev.CONNECTION_PROFILE_UPDATED]) {

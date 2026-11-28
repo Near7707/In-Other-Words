@@ -2,7 +2,7 @@ import { t, setLanguage } from './i18n.js';
 import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark } from './settings.js';
 import { currentRoomKey, currentPersonaAvatar } from './store.js';
 import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom } from './util.js';
-import { getCurrentCharacter, isGroupChat } from './refs.js';
+import { getCurrentCharacter, isGroupChat, sheetState } from './refs.js';
 
 const ICON_GEAR = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>';
 const ICON_CLOSE = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
@@ -290,10 +290,10 @@ function renderRefs() {
     const people = [];
     if (refs.persona) {
         if (!refs.persona.has) people.push(t('ref_persona_none'));
-        else people.push(t(refs.persona.kind === 'summary' ? 'ref_persona_summary' : 'ref_persona_full', { name: refs.persona.name }));
+        else people.push(t({ summary: 'ref_persona_summary', cut: 'ref_persona_cut' }[refs.persona.kind] || 'ref_persona_full', { name: refs.persona.name }));
     }
     if (refs.personaNote) people.push(t('ref_persona_note'));
-    if (refs.character) people.push(t(refs.character.kind === 'summary' ? 'ref_char_summary' : 'ref_char_excerpt', { name: refs.character.name }));
+    if (refs.character) people.push(t({ summary: 'ref_char_summary', cut: 'ref_char_cut', full: 'ref_char_full' }[refs.character.kind] || 'ref_char_excerpt', { name: refs.character.name }));
     if (refs.charNote) people.push(t('ref_char_note'));
     if (refs.group) people.push(t('t_group_no_summary'));
     const lore = refs.entries.map(e => (e.hit ? `${e.title} (${t('ref_keyword', { k: e.hit })})` : e.title)).join(' · ');
@@ -411,13 +411,27 @@ function chip(name) {
     return `<span class="iow-chip" title="${esc(name)}">${esc(name || '—')}</span>`;
 }
 
+/** "summary ready · no note", with a warning when the sheet gets cut or changed after the summary. */
+function personState(st, note) {
+    let sum = t(st?.hasSummary ? 'qs_sum_have' : 'qs_sum_none');
+    let warn = '';
+    if (st?.stale) warn = t('qs_sheet_changed');
+    else if (st?.cut) warn = t('qs_sheet_cut');
+    const noteText = t(note ? 'qs_note_have' : 'qs_note_none');
+    return { text: `${sum}${warn ? ' · ' + warn : ''} · ${noteText}`, html: `${esc(sum)}${warn ? ` · <span class="iow-warn-text">${esc(warn)}</span>` : ''} · ${esc(noteText)}` };
+}
+
 /** Quick settings: one line per person — name chip, what is saved, and Edit (opens the notes screen). */
-function personRow(name, summary, note, which) {
-    const state = `${t(summary ? 'qs_sum_have' : 'qs_sum_none')} · ${t(note ? 'qs_note_have' : 'qs_note_none')}`;
+function personRow(name, st, note, which) {
+    const state = personState(st, note);
     return `<div class="iow-row">
-        <div class="iow-row-text iow-person">${chip(name)}<span class="iow-desc iow-ellipsis">${esc(state)}</span></div>
+        <div class="iow-row-text iow-person">${chip(name)}<span class="iow-desc iow-ellipsis" title="${esc(state.text)}">${state.html}</span></div>
         <div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="openMemo" data-which="${which}">${esc(t('btn_edit_summary'))}</button></div>
     </div>`;
+}
+
+function safeSheetState(kind) {
+    try { return sheetState(kind); } catch { return null; }
 }
 
 function currentChar() {
@@ -432,14 +446,14 @@ function personaName() {
 function personaNoteRow(s) {
     const avatar = currentPersonaAvatar();
     if (!avatar) return '';
-    return personRow(personaName(), hasText(s.personaSummaries, avatar), hasText(s.personaNotes, avatar), 'persona');
+    return personRow(personaName(), safeSheetState('persona'), hasText(s.personaNotes, avatar), 'persona');
 }
 
 /** Quick settings: the character in this one-on-one chat. */
 function summaryRow(s) {
     const char = currentChar();
     if (!char?.avatar) return '';
-    return personRow(char.name, hasText(s.charSummaries, char.avatar), hasText(s.charNotes, char.avatar), 'char');
+    return personRow(char.name, safeSheetState('char'), hasText(s.charNotes, char.avatar), 'char');
 }
 
 /** Quick settings: pick the speaking style for the scene. */
@@ -459,10 +473,19 @@ function memoBox(label, desc, store, key, ph, busy = false) {
         <textarea class="iow-textarea" rows="4" data-memo="${store}" data-key="${esc(key)}" placeholder="${esc(ph)}" aria-label="${esc(label)}"${busy ? ' readonly' : ''}>${esc(getSettings()[store][key]?.text || '')}</textarea>`;
 }
 
+/** Make summary · Load sheet, then a line when the sheet gets cut or changed after the summary. */
 function makeBtn(kind, has) {
     const busy = Boolean(actions?.isSummaryBusy?.(kind));
     const other = !busy && Boolean(actions?.isSummaryBusy?.());
-    return `<div class="iow-btns iow-btns-1"><button type="button" class="iow-btn-main" data-act="makeSummary" data-kind="${kind}"${busy || other ? ' disabled' : ''}>${esc(busy ? t('summary_making') : t(has ? 'btn_remake_summary' : 'btn_make_summary'))}</button></div>`;
+    const dis = busy || other ? ' disabled' : '';
+    const st = safeSheetState(kind);
+    let hint = '';
+    if (st?.stale) hint = t('sheet_changed_hint');
+    else if (st?.cut) hint = t('sheet_cut_hint', { n: st.limit });
+    return `<div class="iow-btns iow-btns-2">
+            <button type="button" class="iow-btn-main" data-act="makeSummary" data-kind="${kind}"${dis}>${esc(busy ? t('summary_making') : t(has ? 'btn_remake_summary' : 'btn_make_summary'))}</button>
+            <button type="button" class="iow-btn-main" data-act="loadSheet" data-kind="${kind}"${dis}>${esc(t('btn_load_sheet'))}</button>
+        </div>${hint ? `<div class="iow-desc iow-desc-warn iow-sheet-hint">${esc(hint)}</div>` : ''}`;
 }
 
 /** A foldable group: the name chip is the fold button; folded, it still says what is saved. */
@@ -482,7 +505,7 @@ function renderMemo() {
     const groups = [];
     if (avatar) {
         const hasSum = hasText(s.personaSummaries, avatar);
-        const state = `${t(hasSum ? 'qs_sum_have' : 'qs_sum_none')} · ${t(hasText(s.personaNotes, avatar) ? 'qs_note_have' : 'qs_note_none')}`;
+        const state = personState(safeSheetState('persona'), hasText(s.personaNotes, avatar)).text;
         groups.push(memoGroup('persona', personaName(), t('kind_persona'), state, `
             <div class="iow-row iow-row-col">${memoBox(t('sheet_summary'), t('psum_desc'), 'personaSummaries', avatar, t('psum_ph'), actions?.isSummaryBusy?.('persona'))}${makeBtn('persona', hasSum)}</div>
             <div class="iow-row iow-row-col">${memoBox(t('extra_note'), t('memo_pnote_desc'), 'personaNotes', avatar, t('pnote_ph'))}</div>`));
@@ -496,7 +519,7 @@ function renderMemo() {
         groups.push(`<div class="iow-row iow-row-col"><div class="iow-name">${esc(t('kind_char'))}</div><div class="iow-desc">${esc(t('summary_none_char'))}</div></div>`);
     } else {
         const hasSum = hasText(s.charSummaries, char.avatar);
-        const state = `${t(hasSum ? 'qs_sum_have' : 'qs_sum_none')} · ${t(hasText(s.charNotes, char.avatar) ? 'qs_note_have' : 'qs_note_none')}`;
+        const state = personState(safeSheetState('char'), hasText(s.charNotes, char.avatar)).text;
         groups.push(memoGroup('char', char.name, t('kind_char'), state, `
             <div class="iow-row iow-row-col">${memoBox(t('sheet_summary'), t('memo_summary_desc'), 'charSummaries', char.avatar, t('summary_empty_ph'), actions?.isSummaryBusy?.('char'))}${makeBtn('char', hasSum)}</div>
             <div class="iow-row iow-row-col">${memoBox(t('extra_note'), t('cnote_desc'), 'charNotes', char.avatar, t('cnote_ph'))}</div>`));
@@ -695,7 +718,8 @@ function onPanelInput(e) {
         const store = s[el.dataset.memo];
         const key = el.dataset.key;
         if (!key) return;
-        if (el.value.trim()) store[key] = { text: el.value, updated: Date.now() };
+        // Hand edits keep the sheet fingerprint of a loaded or made summary (the sheet itself did not change).
+        if (el.value.trim()) store[key] = { ...store[key], text: el.value, updated: Date.now() };
         else delete store[key];
         saveSettings();
         notifySettingsChanged('panel');

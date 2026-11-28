@@ -1,7 +1,6 @@
 import { getSettings, activeStyle } from './settings.js';
 import { currentPersonaAvatar } from './store.js';
 
-const CARD_EXCERPT_CHARS = 1500;
 const ENTRY_CHARS = 900;
 const MESSAGE_CHARS = 1500;
 
@@ -47,28 +46,83 @@ export function getCurrentCharacter() {
     return ctx.characters?.[id] ?? null;
 }
 
-/** The full persona sheet of the persona in use. */
-export function getPersonaSheet() {
+/** The persona sheet as written (macros not filled in), for loading into the summary box and spotting edits. */
+export function getRawPersonaSheet() {
     const ctx = SillyTavern.getContext();
-    return sub(ctx.powerUserSettings?.persona_description || '').trim();
+    return String(ctx.powerUserSettings?.persona_description || '').trim();
 }
 
-/** Persona reference: its saved summary if there is one, else the whole sheet. */
+/** The full persona sheet of the persona in use. */
+export function getPersonaSheet() {
+    return sub(getRawPersonaSheet()).trim();
+}
+
+/** Cut a sheet to the length limit. */
+function limitSheet(text) {
+    const limit = getSettings().sheetLimit;
+    if (limit > 0 && text.length > limit) return { text: text.slice(0, limit) + ' …', cut: true };
+    return { text, cut: false };
+}
+
+/** Persona reference: its saved summary if there is one, else the sheet (up to the length limit). */
 export function getPersona() {
     const ctx = SillyTavern.getContext();
     const name = ctx.name1 || 'User';
     const avatar = currentPersonaAvatar();
     const saved = avatar ? String(getSettings().personaSummaries[avatar]?.text || '').trim() : '';
     if (saved) return { name, text: sub(saved), kind: 'summary' };
-    return { name, text: getPersonaSheet(), kind: 'full' };
+    const { text, cut } = limitSheet(getPersonaSheet());
+    return { name, text, kind: cut ? 'cut' : 'full' };
 }
 
-export function buildCardText(char) {
+/** The card parts used for translation. raw = macros not filled in. */
+export function buildCardText(char, raw = false) {
+    const f = raw ? (x => String(x ?? '')) : sub;
     const parts = [];
-    if (char.description) parts.push(sub(char.description).trim());
-    if (char.personality) parts.push('Personality: ' + sub(char.personality).trim());
-    if (char.scenario) parts.push('Scenario: ' + sub(char.scenario).trim());
+    if (char.description) parts.push(f(char.description).trim());
+    if (char.personality) parts.push('Personality: ' + f(char.personality).trim());
+    if (char.scenario) parts.push('Scenario: ' + f(char.scenario).trim());
     return parts.filter(Boolean).join('\n\n');
+}
+
+/** A short fingerprint of a sheet, saved with a summary to notice later edits. */
+export function sheetPrint(text) {
+    const str = String(text ?? '');
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+    return `${str.length}:${h.toString(36)}`;
+}
+
+/**
+ * What the notes screens show about a sheet: its length, whether it gets cut,
+ * and whether the sheet changed after the summary was made or loaded.
+ * @param {'persona'|'char'} kind
+ */
+export function sheetState(kind) {
+    const s = getSettings();
+    let raw = '', saved = null;
+    if (kind === 'persona') {
+        const avatar = currentPersonaAvatar();
+        if (!avatar) return null;
+        raw = getRawPersonaSheet();
+        saved = s.personaSummaries[avatar];
+    } else {
+        const char = getCurrentCharacter();
+        if (!char?.avatar) return null;
+        raw = buildCardText(char, true);
+        saved = s.charSummaries[char.avatar];
+    }
+    const hasSummary = Boolean(String(saved?.text || '').trim());
+    const sent = kind === 'persona' ? getPersonaSheet() : buildCardText(getCurrentCharacter());
+    const limit = s.sheetLimit;
+    return {
+        raw,
+        length: sent.length,
+        limit,
+        hasSummary,
+        cut: !hasSummary && limit > 0 && sent.length > limit,
+        stale: hasSummary && typeof saved?.src === 'string' && saved.src !== sheetPrint(raw),
+    };
 }
 
 /** The note kept for the persona in use (sent even when the persona description is off). */
@@ -90,17 +144,17 @@ export function getCharNote() {
     return { avatar: char.avatar, name: char.name, text: sub(text) };
 }
 
-/** Character reference: saved summary, or the start of the card if none. */
+/** Character reference: saved summary, or the card (up to the length limit) if none. */
 export function getCharacterRef() {
     const s = getSettings();
     const char = getCurrentCharacter();
     if (!char) return null;
     const saved = s.charSummaries[char.avatar]?.text?.trim();
-    if (saved) return { name: char.name, text: saved, kind: 'summary' };
-    let text = buildCardText(char);
-    if (!text) return null;
-    if (text.length > CARD_EXCERPT_CHARS) text = text.slice(0, CARD_EXCERPT_CHARS) + ' …';
-    return { name: char.name, text, kind: 'excerpt' };
+    if (saved) return { name: char.name, text: sub(saved), kind: 'summary' };
+    const card = buildCardText(char);
+    if (!card) return null;
+    const { text, cut } = limitSheet(card);
+    return { name: char.name, text, kind: cut ? 'cut' : 'full' };
 }
 
 /** Last N turns (N user+AI pairs → up to 2N messages), cleaned. */

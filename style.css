@@ -107,6 +107,7 @@
     --iow-on-accent: #10131A;
     --iow-btn: #2A2D35;
     --iow-danger: #FF9AA6;
+    --iow-warn: #F2B55C;
     --iow-switch-off: #4A4E58;
     position: fixed;
     z-index: 3050;
@@ -137,6 +138,7 @@
     --iow-on-accent: #FFFFFF;
     --iow-btn: #EEEFF2;
     --iow-danger: #B4232F;
+    --iow-warn: #8A5200;
     --iow-switch-off: #C9CCD3;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
 }
@@ -215,6 +217,8 @@
     -webkit-text-fill-color: var(--iow-on-accent);
 }
 #iow_panel .iow-desc.iow-desc-accent { color: var(--iow-accent-text); font-weight: 600; }
+#iow_panel .iow-desc.iow-desc-warn, #iow_panel .iow-warn-text { color: var(--iow-warn); font-weight: 600; }
+#iow_panel .iow-sheet-hint { margin-top: 6px; }
 #iow_panel button.iow-btn-sub {
     flex: none;
     height: 34px !important;

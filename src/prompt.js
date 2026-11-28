@@ -127,12 +127,14 @@ export function buildSummaryMessages(name, cardText, kind = 'char') {
                 persona
                     ? 'This sheet is for the character the user plays; the translator renders that character\'s own lines. From the persona sheet, write in English, at most about 200 words:'
                     : 'From the character card, write in English, at most about 200 words:',
-                '- name, and how others address them',
+                `- name, and how others address them (only if the ${persona ? 'sheet' : 'card'} says)`,
                 '- how they speak (register, habits)',
                 '- key relationships',
                 '- names and terms that belong to this character or setting (named objects, abilities, places, groups): what each is and how it physically works or is used',
                 '- skip ordinary words any translator already knows (for example: sword, castle, village, merchant)',
                 `Plain lines, no story, no opinions, nothing that is not in the ${persona ? 'sheet' : 'card'}.`,
+                `Leave out any point the ${persona ? 'sheet' : 'card'} says nothing about. Never write that something is missing, unknown or not given, and add no closing note.`,
+                `Never make it longer than the ${persona ? 'sheet' : 'card'} itself. If it is already short, keep its facts in a few short lines.`,
             ].join('\n'),
         },
         { role: 'user', content: `<${persona ? 'persona_sheet' : 'card'} name="${String(name).replace(/"/g, '\'')}">\n${cardText}\n</${persona ? 'persona_sheet' : 'card'}>` },

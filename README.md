@@ -13,8 +13,9 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
   - **Auto** (default for new installs) uses your chosen mode for text that is not in the target language, and leaves text already in it alone.
 - **One-time instructions.** Write `::` and an instruction at the end of a line (*I fold the fan shut :: more playful*). It is used for this message only and left out of the result. You can also type one in the panel after translating and redo.
 - **Knows the scene.** Each translation can use:
-  - your **persona sheet** (in full, or a short **persona summary** if you make one — handy for long sheets),
-  - a short **character summary** (made once, editable; the start of the card is used until you make one),
+  - your **persona sheet** (up to 3,000 characters by default, or a short **persona summary** if you make one — handy for long sheets),
+  - a short **character summary** (made once, editable; until you make one, the card is used up to the same length),
+  - Instead of making a summary, **Load sheet** puts the sheet itself in the summary box so you can trim it by hand. If the sheet is edited later, the notes screen says so. Summaries and notes follow a character when it is renamed.
   - **lorebook entries and translation notes** whose keywords appear in your text or the recent turns (only the matching ones, up to a limit),
   - the **recent turns** of the chat, with status/info blocks removed.
 - **Keeps your voice.** It paraphrases where needed, keeps the emotional intensity as written, and never adds actions or feelings that are not in your text. It picks verbs that fit how an object or ability actually moves, based on your notes.
@@ -66,7 +67,8 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 | Character summary & note | Make, edit or remake the short version of the current character, and its note. |
 | Translation notes | Name, target-language term, what it is, how it is used, keywords. |
 | Phrases to avoid / extra instructions | Wording rules sent with every translation. |
-| Persona summary & note | A short version of the persona sheet (sent instead of the whole sheet), and one note per persona. Background facts in notes are used only for understanding. |
+| Persona summary & note | A short version of the persona sheet (sent instead of the sheet), and one note per persona. Background facts in notes are used only for understanding. |
+| Sheet length without a summary | How much of a persona sheet or card is sent when there is no summary (default 3,000 characters, 0 = no limit). |
 | Speaking styles | Add, edit or delete named styles, and pick the one in use (one for all chats). |
 | Button position | Floating (drag to move) or in the input bar (left). Phones and wide screens keep their own spot; reset moves back only the one you are using. |
 | Language | Interface language: Auto (SillyTavern) / English / 한국어. |
@@ -103,8 +105,10 @@ AGPL-3.0
   - **자동**(새로 설치하면 기본): 대상 언어가 아닌 글은 고른 방식으로 옮기고, 대상 언어로 쓴 글은 그대로 둬요.
 - **일회성 지시.** 줄 끝에 `::`와 지시를 쓰면(*부채를 접고 다가가 :: 더 장난스럽게*) 그 글에만 쓰고 결과에서는 빼요. 번역 후 확인창에서 지시를 적고 다시 번역할 수도 있어요.
 - **장면을 알고 옮겨요.** 번역할 때마다 이런 것을 참고할 수 있어요.
-  - **페르소나 시트**: 전체를 보내요. 시트가 길면 **페르소나 요약**을 만들어 두면 요약을 대신 보내요.
-  - **캐릭터 요약**: 한 번 만들어 두고 고칠 수 있어요. 요약이 없으면 카드 앞부분을 써요.
+  - **페르소나 시트**: 기본 3,000자까지 보내요. 시트가 길면 **페르소나 요약**을 만들어 두면 요약을 대신 보내요.
+  - **캐릭터 요약**: 한 번 만들어 두고 고칠 수 있어요. 요약이 없으면 카드를 같은 길이까지 써요.
+  - 요약 대신 **시트 불러오기**를 누르면 시트 그대로 요약 칸에 들어가서 직접 다듬을 수 있어요. 나중에 시트를 고치면 메모 화면에 알려 줘요. 캐릭터 이름을 바꿔도 요약·메모가 따라가요.
+  - 길이는 확장 설정 **요약이 없을 때 넣을 시트 길이**에서 바꿀 수 있어요(0 = 제한 없음).
   - **로어북·번역 노트**: 키워드가 내 글이나 최근 대화에 나온 것만, 정한 개수까지 넣어요.
   - **최근 대화**: 상태창·인포블록은 빼고 넣어요.
 - **내 말투를 살려요.** 필요하면 의역하되 감정 강도는 그대로 두고, 원문에 없는 행동이나 감정은 넣지 않아요. 노트를 보고 물건·능력이 실제로 움직이는 방식에 맞는 동사를 골라요.
