@@ -89,6 +89,15 @@ const CORRECT_STANDING_RULE = {
     natural: 'In this correction apply these wishes throughout, while keeping the meaning.',
 };
 
+// Japanese and Chinese lines came back without sentence marks when the source had none (or had "."),
+// because the "keep the source's markup" rule was read as covering punctuation too.
+const CJK_TARGET = /japanese|chinese|cantonese|mandarin|日本|中文|中国|粤|廣東|广东/i;
+
+function punctuationRule(lang) {
+    if (!CJK_TARGET.test(lang)) return '';
+    return `Punctuation: punctuate the ${lang} text the way native ${lang} writing does, with its own full-width sentence marks (。、！？ and so on), even where the source has no punctuation or uses ".". Keeping the source's markup is about paragraph breaks, quotation marks and asterisks: keep straight double quotes "..." for dialogue as the source has them, and put the ${lang} sentence marks inside them. Ellipses still follow the source.`;
+}
+
 const INSTRUCTION_RULE = 'If <one_time_instruction> is given, it is the user\'s own request for this message only. Follow it, even where it changes the rules above. Never write the instruction itself into the output.';
 
 function block(tag, text, attrs = '') {
@@ -118,6 +127,7 @@ export function buildMessages(source, refs, opts = {}) {
     const avoid = String(s.avoidPhrases || '').split('\n').map(x => x.trim()).filter(Boolean);
     const systemParts = [
         mode === 'correct' ? correctInstructions(lang, strength, Boolean(opts.explain), opts.whyLang || 'English') : fixedInstructions(lang, mode),
+        punctuationRule(lang),
         INSTRUCTION_RULE,
         block('avoid_phrases', avoid.map(x => `- ${x}`).join('\n')),
     ];
