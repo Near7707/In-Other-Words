@@ -139,9 +139,16 @@ function placePanel() {
     const aboveInput = Math.min(area.top + area.height, inputTopFixed() ?? Infinity) - 8;
     const screenBottom = area.top + area.height - safeBottom() - 8;
     const bottomEdge = natural > 40 && natural <= aboveInput - topEdge ? aboveInput : Math.max(aboveInput, screenBottom);
-    const maxH = Math.max(160, bottomEdge - topEdge);
-    const height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
+    let maxH = Math.max(160, bottomEdge - topEdge);
+    let height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
     let top = bottomEdge - height;
+    if (isWideScreen() && view === 'settings') {
+        // PC: quick settings float in the middle, up to 80% of the screen tall.
+        const room = screenBottom - topEdge;
+        maxH = Math.max(160, Math.min(room, Math.round(area.height * 0.8)));
+        height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
+        top = Math.max(topEdge, area.top + (area.height - height) / 2);
+    }
     if (top < area.top + 6) top = area.top + 6;
     panel.style.removeProperty('bottom');
     panel.style.setProperty('width', `${Math.round(width)}px`, 'important');
@@ -149,6 +156,11 @@ function placePanel() {
     panel.style.setProperty('top', `${Math.round(top)}px`, 'important');
     panel.style.setProperty('height', `${height}px`, 'important');
     panel.style.setProperty('max-height', `${Math.round(maxH)}px`, 'important');
+}
+
+/** Same rule as the other extensions: narrow screens count as phones. */
+function isWideScreen() {
+    return window.innerWidth >= 600 && Math.min(window.innerWidth, window.innerHeight) >= 600;
 }
 
 let warnedHidden = false;
