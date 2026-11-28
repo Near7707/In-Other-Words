@@ -189,6 +189,7 @@ function renderSettings() {
         </div>
         <div class="iow-cap">${esc(t('qs_cap_display'))}</div>
         <div class="iow-card">
+            ${sw('showButton', s.showButton, 'set_show_button', 'qs_show_button_desc')}
             <div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_language'))}</div></div>${select('uiLanguage', [{ value: 'auto', label: t('lang_auto') }, { value: 'en', label: 'English' }, { value: 'ko', label: '한국어' }], s.uiLanguage, t('set_language'))}</div>
         </div>
         <div class="iow-foot">${esc(t('qs_footer'))}<br>${esc(t('version', { v: VERSION }))}</div>

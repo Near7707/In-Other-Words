@@ -80,6 +80,21 @@ export function cleanResult(raw) {
     return out.trim();
 }
 
+/**
+ * Keep the source's ellipsis style. When the source writes every ellipsis the same way
+ * (e.g. always ".." or always "..."), use that same form in the result.
+ * Mixed or absent styles are left alone.
+ * @param {string} source
+ * @param {string} result
+ */
+export function matchEllipses(source, result) {
+    const runs = String(source ?? '').match(/\.{2,}|…+/g);
+    if (!runs) return result;
+    const style = runs[0];
+    if (!runs.every(r => r === style)) return result;
+    return String(result ?? '').replace(/\.{2,}|…+/g, style);
+}
+
 function count(text, ch) {
     return text.split(ch).length - 1;
 }

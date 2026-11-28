@@ -2,10 +2,11 @@ import { t, setLanguage } from './src/i18n.js';
 import { getSettings, saveSettings, onSettingsChanged, targetLanguageName, VERSION } from './src/settings.js';
 import { gatherReferences, getCurrentCharacter, buildCardText } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay } from './src/prompt.js';
-import { precheck, requestCompletion, cleanResult, validateResult, TranslateError } from './src/translate.js';
+import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshProfileSelects } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup } from './src/util.js';
+import { initWand, ensureWandItem } from './src/wand.js';
 import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
 
 const LOG = '[In Other Words]';
@@ -128,7 +129,7 @@ async function translate(opts = {}) {
         lastSent = messages;
         const raw = await requestCompletion(messages, signal);
         if (signal.aborted) throw new DOMException('aborted', 'AbortError');
-        const result = cleanResult(raw);
+        const result = matchEllipses(source, cleanResult(raw));
         const names = [ctx().name2, refs.character?.name].filter(Boolean);
         const bad = validateResult(source, result, names);
         if (bad) throw new TranslateError(bad);
@@ -267,7 +268,9 @@ function init() {
     const s = getSettings();
     setLanguage(s.uiLanguage);
     reloadStyleWithVersion();
-    initButton({ tap: onButtonTap, hold: () => openPanel('settings', { lastRun, lastError }) });
+    const openQuickSettings = () => openPanel('settings', { lastRun, lastError });
+    initButton({ tap: onButtonTap, hold: openQuickSettings });
+    initWand(openQuickSettings);
     initPanel(actions);
     initExtSettings(actions);
     ensureButton();
@@ -283,7 +286,7 @@ function init() {
         if (state === 'done') setState('idle');
         closePanel();
     });
-    on(ev.APP_READY, () => { ensureButton(); renderExtSettings(); });
+    on(ev.APP_READY, () => { ensureButton(); ensureWandItem(); renderExtSettings(); });
     // Connection profiles can be added, renamed or removed while we run.
     for (const name of [ev.CONNECTION_PROFILE_CREATED, ev.CONNECTION_PROFILE_DELETED, ev.CONNECTION_PROFILE_UPDATED]) {
         on(name, () => {
@@ -295,6 +298,7 @@ function init() {
     onSettingsChanged(src => {
         setLanguage(getSettings().uiLanguage);
         ensureButton();
+        ensureWandItem();
         renderButton();
         // The panel re-renders itself; re-rendering here would steal focus from its text box.
         if (src !== 'panel' && isPanelOpen()) refreshPanel({ lastRun, lastError });

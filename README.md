@@ -36,7 +36,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 - **Drag** it to move it.
 - **While translating**, tap again to cancel.
 - **After translating** (green dot), tap to see what was used, redo, or undo.
-- **Long-press** (or right-click on PC) for quick settings. All settings are in the Extensions panel.
+- **Long-press** (or right-click on PC) for quick settings. You can also open them from the **wand menu → In Other Words settings**, even when the button is hidden. All settings are in the Extensions panel.
 
 ## Settings
 
@@ -110,7 +110,7 @@ AGPL-3.0
 - **끌면** 버튼을 옮겨요.
 - **번역 중**에 다시 누르면 취소돼요.
 - **번역 후**(초록 점)에 누르면 참고한 것·다시 번역·되돌리기가 나와요.
-- **길게 누르면**(PC는 오른쪽 클릭) 빠른 설정이 열려요. 전체 설정은 확장 설정에 있어요.
+- **길게 누르면**(PC는 오른쪽 클릭) 빠른 설정이 열려요. **마법봉 메뉴 → In Other Words 설정**에서도 열 수 있어서, 버튼을 숨겨도 괜찮아요. 전체 설정은 확장 설정에 있어요.
 
 ### 참고
 
