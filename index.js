@@ -1,12 +1,12 @@
-import { t, setLanguage } from './src/i18n.js';
+import { t, setLanguage, getLanguage } from './src/i18n.js';
 import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
 import { gatherReferences, getCurrentCharacter, buildCardText, getPersonaSheet, getRawPersonaSheet, sheetPrint } from './src/refs.js';
-import { buildMessages, buildSummaryMessages, messagesForDisplay, tidySummary } from './src/prompt.js';
-import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
+import { buildMessages, buildSummaryMessages, messagesForDisplay, tidySummary, parseCorrection } from './src/prompt.js';
+import { precheck, looksLikeTarget, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNoteBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup, uid } from './src/util.js';
-import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loadLast, currentPersonaAvatar } from './src/store.js';
+import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loadLast, currentPersonaAvatar, cleanFixes } from './src/store.js';
 import { initWand, ensureWandItem } from './src/wand.js';
 import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
 
@@ -16,12 +16,13 @@ const LOG = '[In Other Words]';
 let state = 'idle';
 let controller = null;
 // { id, time, source, body, result, refs (slim), tokens, room, roomName, mode, how, instruction, usedInstruction,
-//   pickedMode, instructionFromText, styleId, styleName } — also kept on this device (store.js)
+//   pickedMode, instructionFromText, styleId, styleName,
+//   correction only: strength, strengthHow, pickedStrength, study, fixes, explainMissing } — also kept on this device (store.js)
 let lastRun = null;
 let lastSent = null; // messages
 let lastError = '';
 let lastFailedSource = '';
-let lastFailedOpts = {}; // { mode, instruction } of the run that failed
+let lastFailedOpts = {}; // { mode, instruction, strength } of the run that failed
 let warnedDouble = false;
 /** Which summary is being made right now: '' | 'char' | 'persona'. */
 let summaryBusy = '';
@@ -106,11 +107,19 @@ async function countTokens(messages) {
     return Math.round(messages.map(m => m.content).join('').length / 3);
 }
 
+/** Answers with every fix explained are much longer. */
+function replyLength(mode, study) {
+    const n = getSettings().maxTokens;
+    if (mode !== 'correct') return n;
+    return Math.min(8000, study ? Math.max(3000, n * 2) : n + 500);
+}
+
 /**
- * @param {{ source?: string, mode?: 'auto'|'translate'|'interpret', instruction?: string }} [opts]
+ * @param {{ source?: string, mode?: 'auto'|'translate'|'interpret'|'correct', instruction?: string, strength?: string }} [opts]
  *   source: translate this instead of the input box (redo/retry). It may still hold "::" instructions.
  *   mode: use this mode just this once ('auto' = work it out).
  *   instruction: one-time instruction to use instead of the ones written in the text.
+ *   strength: correction strength just this once.
  */
 async function translate(opts = {}) {
     if (state === 'busy') return;
@@ -127,9 +136,18 @@ async function translate(opts = {}) {
         return;
     }
     // Which mode, and how it was chosen (shown in the confirm panel).
+    // Auto corrects text already written in the target language and uses autoMode for the rest.
     const asked = opts.mode ?? s.mode;
-    const mode = asked === 'auto' ? s.autoMode : asked;
+    const inTarget = looksLikeTarget(body);
+    const mode = asked === 'auto' ? (inTarget ? 'correct' : s.autoMode) : asked;
     const how = asked === 'auto' ? 'auto' : opts.mode ? 'once' : 'fixed';
+    if (inTarget && (mode === 'translate' || mode === 'interpret')) {
+        toast('info', t('t_already_target', { lang: targetLanguageName() }));
+        return;
+    }
+    const correcting = mode === 'correct';
+    const strength = opts.strength || s.correctStrength;
+    const study = correcting && s.studyMode;
     warnDoubleTranslate();
 
     const room = currentRoom();
@@ -138,15 +156,23 @@ async function translate(opts = {}) {
     closePanel();
     setState('busy');
     lastFailedSource = source;
-    lastFailedOpts = { mode: opts.mode, instruction: opts.instruction };
+    lastFailedOpts = { mode: opts.mode, instruction: opts.instruction, strength: opts.strength };
 
     try {
         const refs = await gatherReferences(body);
-        const messages = buildMessages(body, refs, { mode, instruction });
+        const whyLang = getLanguage() === 'ko' ? 'Korean' : 'English';
+        const messages = buildMessages(body, refs, { mode, instruction, strength, explain: study, whyLang });
         lastSent = messages;
-        const raw = await requestCompletion(messages, signal);
+        const raw = await requestCompletion(messages, signal, replyLength(mode, study));
         if (signal.aborted) throw new DOMException('aborted', 'AbortError');
-        const result = matchEllipses(body, cleanResult(raw));
+        let text = cleanResult(raw);
+        let fixes;
+        if (correcting) {
+            const read = parseCorrection(text);
+            text = read.text;
+            fixes = cleanFixes(read.fixes);
+        }
+        const result = matchEllipses(body, text);
         const names = [ctx().name2, refs.character?.name].filter(Boolean);
         const bad = validateResult(body, result, names);
         if (bad) throw new TranslateError(bad);
@@ -169,10 +195,23 @@ async function translate(opts = {}) {
             pickedMode: undefined, instructionFromText: Boolean(instruction) && instruction === written.trim(),
             styleId: refs.style?.id ?? '', styleName: refs.style?.name ?? '',
         };
+        if (correcting) {
+            Object.assign(lastRun, {
+                strength, strengthHow: opts.strength ? 'once' : 'fixed', pickedStrength: undefined, study,
+                fixes: fixes ?? null,
+                // With study mode on, the reasons are the point: say so when they did not come back.
+                explainMissing: study && (!fixes || (fixes.length > 0 && fixes.every(f => !f.why))),
+            });
+            if (lastRun.explainMissing) toast('warning', t('t_no_explain'));
+        }
         keepLast();
         lastError = '';
-        // Interpret rebuilds the line, so it always waits in the input box for a look first.
-        if (getSettings().afterTranslate === 'send' && mode !== 'interpret') {
+        if (study) {
+            // Study mode: the panel opens right away with the reasons.
+            setState('done');
+            openPanel('refs', { lastRun, lastError });
+        } else if (getSettings().afterTranslate === 'send' && mode !== 'interpret') {
+            // Interpret rebuilds the line, so it always waits in the input box for a look first.
             setState('idle');
             setTimeout(() => {
                 const send = document.getElementById('send_but');
@@ -200,13 +239,16 @@ function retry() {
     return translate({ source: lastFailedSource || textarea()?.value || '', ...lastFailedOpts });
 }
 
-/** Redo the last message, keeping a mode picked just for it and the instruction box as it is now. */
+/** Redo the last message, keeping a mode or strength picked just for it and the instruction box as it is now. */
 function redo(mode) {
     if (!lastRun) return;
+    const s = getSettings();
     let keep = mode ?? lastRun.pickedMode ?? (lastRun.how === 'once' ? lastRun.mode : undefined);
-    if (keep === getSettings().mode) keep = undefined; // same as the usual mode: not a one-off
+    if (keep === s.mode) keep = undefined; // same as the usual mode: not a one-off
+    let strength = lastRun.pickedStrength ?? (lastRun.strengthHow === 'once' ? lastRun.strength : undefined);
+    if (strength === s.correctStrength) strength = undefined;
 
-    translate({ source: lastRun.source, mode: keep, instruction: lastRun.instruction });
+    translate({ source: lastRun.source, mode: keep, instruction: lastRun.instruction, strength });
 }
 
 /** Opened again after sending: Redo and "Use original" would overwrite what is being typed now. */
@@ -232,9 +274,17 @@ const actions = {
     retry: () => retry(),
     pickMode: (d) => {
         // Only picks. Nothing is sent until Redo, so a mode and an instruction can go out together.
-        if (!lastRun || !['auto', 'translate', 'interpret'].includes(d?.val)) return;
+        if (!lastRun || !['auto', 'translate', 'interpret', 'correct'].includes(d?.val)) return;
         const used = lastRun.how === 'auto' ? 'auto' : lastRun.mode;
         lastRun.pickedMode = d.val === used ? undefined : d.val;
+        keepLast();
+        refreshPanel({ lastRun });
+    },
+    pickStrength: (d) => {
+        // Like the mode buttons: only picks, for this message; Redo uses it.
+        if (!lastRun || !['minimal', 'normal', 'natural'].includes(d?.val)) return;
+        const used = lastRun.mode === 'correct' ? (lastRun.strength || getSettings().correctStrength) : getSettings().correctStrength;
+        lastRun.pickedStrength = d.val === used ? undefined : d.val;
         keepLast();
         refreshPanel({ lastRun });
     },

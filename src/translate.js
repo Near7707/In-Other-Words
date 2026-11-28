@@ -44,15 +44,12 @@ export function looksLikeTarget(text) {
     return LATIN_TARGETS.has(lang) && !NON_LATIN_LETTER.test(String(text ?? ''));
 }
 
-/** Why a text should not be translated, or '' if it should. */
+/** Why a text should not be sent at all, or '' if it can be. (Text already in the target language is handled by the mode.) */
 export function precheck(text) {
-    const s = getSettings();
     const trimmed = String(text ?? '').trim();
     if (!trimmed) return 't_empty_input';
     if (trimmed.startsWith('/')) return 't_slash';
     if (!ANY_LETTER.test(trimmed)) return 't_no_letters';
-    const lang = targetLanguageName(s);
-    if (LATIN_TARGETS.has(lang) && !NON_LATIN_LETTER.test(trimmed)) return 't_already_target';
     return '';
 }
 

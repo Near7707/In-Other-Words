@@ -7,10 +7,12 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 ## What it does
 
 - **One floating button.** Write in your language, tap the ❝ button, and the translated line goes into the input box (or is sent right away, if you choose). Drag the button anywhere; it never covers the input bar. You can also put it in the input bar instead.
-- **Two modes, plus Auto.**
+- **Three modes, plus Auto.**
   - **Translate** keeps your wording and turns it into natural lines.
   - **Interpret** works out what you meant from quick, messy notes (typos, missing spaces, "make it more dramatic") and writes the finished line. It still never adds things you did not write.
-  - **Auto** (default for new installs) uses your chosen mode for text that is not in the target language, and leaves text already in it alone.
+  - **Correct** polishes a line you wrote in the target language yourself. Pick a strength: *Minimal* (clear errors only), *Normal* (also what clearly sounds off to a native speaker) or *Natural* (reworded to read like a native speaker). Parts written in your own language are put into the target language. The strength wins over your style and notes: they shape only the words that change, except at *Natural*.
+  - **Study mode** (off by default) shows each fix with a short reason (🔴 error · 🟡 awkward · ⚪ preference · ⚠ may change the meaning). The panel opens as soon as the correction is done. Only the corrected line goes into the chat. Replies get longer, so it asks for a longer reply.
+  - **Auto** (default for new installs) uses your chosen mode for text that is not in the target language, and corrects text already written in it.
 - **One-time instructions.** Write `::` and an instruction at the end of a line (*I fold the fan shut :: more playful*). It is used for this message only and left out of the result. You can also type one in the panel after translating and redo.
 - **Knows the scene.** Each translation can use:
   - your **persona sheet** (up to 3,000 characters by default, or a short **persona summary** if you make one — handy for long sheets),
@@ -48,9 +50,9 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 - **Drag** it to move it.
 - **While translating**, tap again to cancel.
 - **After translating** (green dot), tap to see what was used, try another mode, add an instruction, redo, or undo.
-- A small letter on the button shows a fixed mode: **T** = Translate, **I** = Interpret. No letter = Auto.
+- A small letter on the button shows a fixed mode: **T** = Translate, **I** = Interpret, **✎** = Correct. No letter = Auto.
 - **Long-press** (or right-click on PC) for quick settings. You can also open them from the **wand menu → In Other Words**, even when the button is hidden. All settings are in the Extensions panel.
-- **Last result** at the top of quick settings opens the last translation again, even after it was sent or after a reload. Redo and Use original work when the input box is empty, in the chat it came from. Only the last one is kept, on this device (not on the server). The sent prompt is kept until you reload.
+- **Last result** at the top of quick settings opens the last translation or correction again (with its fixes), even after it was sent or after a reload. Redo and Use original work when the input box is empty, in the chat it came from. Only the last one is kept, on this device (not on the server). The sent prompt is kept until you reload.
 
 ## Settings
 
@@ -58,8 +60,9 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 |---|---|
 | Target language | The language to write in. Pick one, or type another. |
 | Connection profile | The model used for translation. |
-| Mode | Auto / Translate / Interpret. Auto also has *Mode used by Auto*. |
-| After translating | Put the result in the input box, or send it right away. Interpret always waits in the input box. |
+| Mode | Auto / Translate / Interpret / Correct. Auto also has *Mode used by Auto*. |
+| Strength · Study mode | How much Correct changes, and whether each fix comes with a reason. |
+| After translating | Put the result in the input box, or send it right away. Interpret, and Correct with Study mode on, always wait in the input box. |
 | One-time instruction mark | `::` by default. Marks already used in roleplay text or macros (`//`, `;;`, `!!`, `~~`, `#`, `{{ }}`…) cannot be used. |
 | Persona / character summary / lorebook / notes | Turn each kind of reference on or off. |
 | Recent turns | How many recent exchanges to include (0–10). |
@@ -99,10 +102,12 @@ AGPL-3.0
 - **떠 있는 버튼 하나.** 내 언어로 쓰고 ❝ 버튼을 누르면, 번역한 글이 입력칸에 들어가요. 설정하면 바로 보낼 수도 있어요.
   - 버튼은 끌어서 원하는 곳으로 옮길 수 있고, 입력줄은 가리지 않아요.
   - 설정에서 입력줄 안(왼쪽)에 넣을 수도 있어요.
-- **방식 두 가지와 자동.**
+- **방식 세 가지와 자동.**
   - **번역**: 쓴 말을 살려서 자연스러운 대사로 옮겨요.
   - **통역**: 오타·띄어쓰기 없음·"좀 더 극적으로" 같은 메모가 섞여도 뜻을 알아듣고 완성된 문장으로 써요. 쓰지 않은 내용은 넣지 않아요.
-  - **자동**(새로 설치하면 기본): 대상 언어가 아닌 글은 고른 방식으로 옮기고, 대상 언어로 쓴 글은 그대로 둬요.
+  - **교정**: 대상 언어로 직접 쓴 글을 다듬어요. 강도는 *최소*(확실히 틀린 곳만), *보통*(원어민이 확실히 이상하게 느끼는 곳까지), *자연스럽게*(원어민이 쓴 것처럼) 중에서 골라요. 섞어 쓴 내 언어 부분은 뜻을 살려 옮겨요. 강도가 말투·메모보다 먼저예요. 말투·메모는 고치는 부분에만 쓰고, *자연스럽게*일 때만 전체에 써요.
+  - **공부 모드**(기본 꺼짐): 고친 곳마다 짧은 이유를 보여 줘요(🔴 틀림 · 🟡 어색함 · ⚪ 취향 · ⚠ 뜻이 바뀔 수 있음). 교정이 끝나면 창이 바로 열려요. 채팅에는 고친 문장만 들어가요. 답이 길어져서 답 길이를 넉넉하게 잡아요.
+  - **자동**(새로 설치하면 기본): 대상 언어가 아닌 글은 고른 방식으로 옮기고, 대상 언어로 쓴 글은 교정해요.
 - **일회성 지시.** 줄 끝에 `::`와 지시를 쓰면(*부채를 접고 다가가 :: 더 장난스럽게*) 그 글에만 쓰고 결과에서는 빼요. 번역 후 확인창에서 지시를 적고 다시 번역할 수도 있어요.
 - **장면을 알고 옮겨요.** 번역할 때마다 이런 것을 참고할 수 있어요.
   - **페르소나 시트**: 기본 3,000자까지 보내요. 시트가 길면 **페르소나 요약**을 만들어 두면 요약을 대신 보내요.
@@ -142,11 +147,11 @@ AGPL-3.0
 - **끌면** 버튼을 옮겨요.
 - **번역 중**에 다시 누르면 취소돼요.
 - **번역 후**(초록 점)에 누르면 참고한 것·방식 바꾸기·이번만 지시·다시 번역·되돌리기가 나와요.
-- 버튼의 작은 글자는 고정 방식이에요: **번** = 번역, **통** = 통역. 글자가 없으면 자동이에요.
-- 통역은 바로 보내기로 설정해도 입력칸에 먼저 넣어요.
+- 버튼의 작은 글자는 고정 방식이에요: **번** = 번역, **통** = 통역, **✎** = 교정. 글자가 없으면 자동이에요.
+- 통역과 공부 모드 교정은 바로 보내기로 설정해도 입력칸에 먼저 넣어요.
 - 버튼 위치는 폰과 넓은 화면(PC)이 따로 기억해요.
 - **길게 누르면**(PC는 오른쪽 클릭) 빠른 설정이 열려요. **마법봉 메뉴 → In Other Words**에서도 열 수 있어서, 버튼을 숨겨도 괜찮아요. 전체 설정은 확장 설정에 있어요.
-- 빠른 설정 맨 위 **지난 결과 보기**로 마지막 번역을 다시 열 수 있어요(보낸 뒤에도, 새로고침한 뒤에도). 다시 번역·원문 넣기는 원래 채팅방에서, 입력칸이 비어 있을 때 쓸 수 있어요. 마지막 하나만 이 기기에 기억해요(서버에는 저장하지 않아요). 보낸 내용은 새로고침하기 전까지만 남아요.
+- 빠른 설정 맨 위 **지난 결과 보기**로 마지막 번역·교정을 고친 곳까지 다시 열 수 있어요(보낸 뒤에도, 새로고침한 뒤에도). 다시 번역·원문 넣기는 원래 채팅방에서, 입력칸이 비어 있을 때 쓸 수 있어요. 마지막 하나만 이 기기에 기억해요(서버에는 저장하지 않아요). 보낸 내용은 새로고침하기 전까지만 남아요.
 
 ### 참고
 

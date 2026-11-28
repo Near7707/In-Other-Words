@@ -479,3 +479,23 @@
 #iow_panel .iow-fold-kind { flex: none; font-size: 12.5px; font-weight: 600; color: var(--iow-muted); }
 #iow_panel .iow-fold-state { margin-left: auto; min-width: 0; font-size: 12.5px; color: var(--iow-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #iow_panel .iow-memo-card { padding: 2px 12px 4px; }
+
+/* correction (v0.3.0) */
+#iow_panel .iow-seg.iow-seg-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#iow_panel .iow-seg.iow-seg-4 button { padding: 0 3px !important; }
+#iow_panel .iow-past-text.iow-full { display: block; -webkit-line-clamp: unset; overflow: visible; }
+#iow_panel .iow-muted-text { color: var(--iow-muted); }
+#iow_panel .iow-fix-head { padding-top: 10px; }
+#iow_panel .iow-fix { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--iow-line); }
+#iow_panel .iow-fix-mark { flex: none; width: 18px; text-align: center; font-size: 13px; line-height: 20px; }
+#iow_panel .iow-fix-line { font-size: 14px; line-height: 20px; color: var(--iow-text); word-break: break-word; }
+#iow_panel .iow-fix-from { color: var(--iow-muted); text-decoration: line-through; }
+#iow_panel .iow-fix-legend { padding: 8px 0 4px; }
+#iow_panel button.iow-fixfold {
+    display: flex !important; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 0; padding: 0 2px !important;
+    border: none !important; border-bottom: 1px solid var(--iow-line) !important; border-radius: 0 !important;
+    background: transparent !important; color: var(--iow-text) !important; -webkit-text-fill-color: var(--iow-text);
+    font: inherit; text-align: left; cursor: pointer; box-shadow: none !important; -webkit-touch-callout: none; touch-action: manipulation;
+}
+#iow_panel .iow-fixfold-text { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#iow_panel .iow-fixfold-kind { flex: none; font-size: 12.5px; color: var(--iow-muted); }

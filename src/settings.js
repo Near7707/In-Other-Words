@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.2.9';
+export const VERSION = '0.3.0';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -19,7 +19,8 @@ export const TARGET_LANGUAGES = [
 // Languages written mostly in Latin letters: used to tell "already in the target language".
 export const LATIN_TARGETS = new Set(['English', 'Spanish', 'French', 'German', 'Portuguese', 'Italian']);
 
-export const MODES = ['auto', 'translate', 'interpret'];
+export const MODES = ['auto', 'translate', 'interpret', 'correct'];
+export const STRENGTHS = ['minimal', 'normal', 'natural'];
 
 // Marks that already mean something in roleplay text, macros or markdown.
 const BLOCKED_MARKS = ['//', ';;', '!!', '~~', '{{', '}}', '#', '...', '..', '--', '**', '__', '``'];
@@ -55,8 +56,10 @@ export const defaults = Object.freeze({
     customTarget: '',
     profileId: '',
     afterTranslate: 'input', // 'input' | 'send'
-    mode: 'auto', // 'auto' | 'translate' | 'interpret' (people who used 0.1.x keep 'translate')
-    autoMode: 'interpret', // what Auto uses for text that is not in the target language
+    mode: 'auto', // 'auto' | 'translate' | 'interpret' | 'correct' (people who used 0.1.x keep 'translate')
+    autoMode: 'interpret', // what Auto uses for text that is not in the target language (text in it is corrected)
+    correctStrength: 'normal', // 'minimal' | 'normal' | 'natural'
+    studyMode: false, // explain each fix; the panel opens when a correction is done
     instructionMark: '::',
     usePersona: true,
     useCharSummary: true,
@@ -102,6 +105,8 @@ export function getSettings() {
     s.floatPos = migrateFloatPos(s.floatPos);
     if (!MODES.includes(s.mode)) s.mode = 'auto';
     if (s.autoMode !== 'translate') s.autoMode = 'interpret';
+    if (!STRENGTHS.includes(s.correctStrength)) s.correctStrength = 'normal';
+    s.studyMode = s.studyMode === true;
     if (typeof s.instructionMark !== 'string') s.instructionMark = defaults.instructionMark;
     s.recentTurns = clampInt(s.recentTurns, 0, 10, defaults.recentTurns);
     s.maxEntries = clampInt(s.maxEntries, 0, 10, defaults.maxEntries);

@@ -1,5 +1,44 @@
 import { getSettings, targetLanguageName } from './settings.js';
 
+const STRENGTH_RULES = {
+    minimal: 'Strength: minimal. Fix only clear errors: grammar, spelling, wrong word forms, and words that do not exist or do not mean what the user wants. Leave everything that is already correct exactly as it is, even where a native speaker might put it differently.',
+    normal: 'Strength: normal. Fix clear errors, and also wording a native speaker would clearly find wrong, confusing or odd. Leave wording that is fine but only different from how you would write it.',
+    natural: 'Strength: natural. Fix errors and reword anything that sounds non-native, so the whole message reads as if a fluent native speaker wrote it. The meaning and the speaker\'s voice still stay.',
+};
+
+function correctInstructions(lang, strength, explain, whyLang) {
+    return [
+        `You correct one roleplay message that the user wrote in ${lang} for their own character. ${lang} is not their first language.`,
+        '',
+        'Rules:',
+        `1. ${STRENGTH_RULES[strength] || STRENGTH_RULES.normal}`,
+        '2. Keep the meaning, intent and emotional intensity exactly as written. Keep the speaker\'s own voice and register: casual stays casual, rough stays rough; do not turn it into literary prose.',
+        `3. Parts written in another language (for example Korean) are not in ${lang} yet. Write them as the natural ${lang} the user means, fitting the rest of the message.`,
+        '4. Never add actions, results, feelings, sounds, descriptions or dialogue that are not in the source. If something is unclear, choose the narrower reading.',
+        '5. Reference material is only for understanding: who is who, how they relate, and what objects, abilities and names are and how they physically work. Do not copy details from it into the output.',
+        '6. When an object or ability is involved and its verb is wrong, choose the verb that fits how it actually moves.',
+        '7. Match the point of view (first/third person) and tense of the user\'s earlier messages in <recent_conversation>.',
+        '8. Keep paragraph breaks, quotation mark style, asterisks and other markup exactly as in the source. Write ellipses exactly as the source does: ".." stays "..", "..." stays "...".',
+        '9. Use the spellings of names and terms given in the reference material. If a name in the source is an obvious misspelling of a name in the reference material, use the reference spelling. Never swap in a different person.',
+        '10. Do not bring in stock AI phrasing or the phrases listed under <avoid_phrases>.',
+        '',
+        'Answer in exactly this shape and nothing else:',
+        '<corrected>',
+        'the whole corrected message',
+        '</corrected>',
+        '<changes>',
+        explain
+            ? '<fix type="error"><from>exact original words</from><to>new words</to><why>reason</why></fix>'
+            : '<fix type="error"><from>exact original words</from><to>new words</to></fix>',
+        '</changes>',
+        'One <fix> per change, in the order they appear. type is one of: error (clearly wrong), awkward (correct but a native speaker would find it odd), taste (optional, a matter of preference), meaning (the change may shift what the user meant; use it when you are not sure what they meant), rendered (a part written in another language that you put into the target language).',
+        explain
+            ? `<why> is one short, plain sentence in ${whyLang} for a learner: what was wrong and why the new words fit. No grammar jargon where plain words work.`
+            : 'Do not explain the changes.',
+        'If nothing needs changing, give the message unchanged and an empty <changes></changes>.',
+    ].join('\n');
+}
+
 function fixedInstructions(lang, mode) {
     if (mode === 'interpret') {
         return [
@@ -43,6 +82,13 @@ function fixedInstructions(lang, mode) {
 
 const STANDING_RULE = 'The blocks below the character information hold the user\'s standing wishes for how their lines read: <extra_instructions> for all chats, <persona_notes> for the character they play now, <character_notes> for talking with this other character, <style_preset> for the current scene. Where they disagree, the later block wins, and <one_time_instruction> wins over all of them. These notes may also hold background facts: use those only for understanding, like other reference material, and never add anything that is not in the source.';
 
+// In correction the strength sets how much may change; standing wishes shape wording only inside that.
+const CORRECT_STANDING_RULE = {
+    minimal: 'In this correction the strength above decides how much may change. Apply these wishes only to the words you fix; do not change correct sentences for them.',
+    normal: 'In this correction the strength above decides how much may change. Apply these wishes to the words you change; do not rewrite correct sentences just for them.',
+    natural: 'In this correction apply these wishes throughout, while keeping the meaning.',
+};
+
 const INSTRUCTION_RULE = 'If <one_time_instruction> is given, it is the user\'s own request for this message only. Follow it, even where it changes the rules above. Never write the instruction itself into the output.';
 
 function block(tag, text, attrs = '') {
@@ -65,12 +111,13 @@ function attr(name, value) {
 export function buildMessages(source, refs, opts = {}) {
     const s = getSettings();
     const lang = targetLanguageName(s);
-    const mode = opts.mode === 'interpret' ? 'interpret' : 'translate';
+    const mode = ['interpret', 'correct'].includes(opts.mode) ? opts.mode : 'translate';
+    const strength = opts.strength || s.correctStrength;
     const instruction = String(opts.instruction ?? '').trim();
 
     const avoid = String(s.avoidPhrases || '').split('\n').map(x => x.trim()).filter(Boolean);
     const systemParts = [
-        fixedInstructions(lang, mode),
+        mode === 'correct' ? correctInstructions(lang, strength, Boolean(opts.explain), opts.whyLang || 'English') : fixedInstructions(lang, mode),
         INSTRUCTION_RULE,
         block('avoid_phrases', avoid.map(x => `- ${x}`).join('\n')),
     ];
@@ -88,7 +135,9 @@ export function buildMessages(source, refs, opts = {}) {
         refs.charNote ? block('character_notes', refs.charNote.text, attr('name', refs.charNote.name)) : '',
         refs.style ? block('style_preset', refs.style.text, attr('name', refs.style.name)) : '',
     ].filter(Boolean);
-    if (standing.length) systemParts.push(STANDING_RULE, ...standing);
+    if (standing.length) {
+        systemParts.push(mode === 'correct' ? `${STANDING_RULE} ${CORRECT_STANDING_RULE[strength] || CORRECT_STANDING_RULE.normal}` : STANDING_RULE, ...standing);
+    }
 
     const userParts = [];
     if (refs.entries.length) {
@@ -104,7 +153,9 @@ export function buildMessages(source, refs, opts = {}) {
     if (instruction) userParts.push(block('one_time_instruction', instruction));
     userParts.push(mode === 'interpret'
         ? `Work out what the text inside <source> means and write it as a natural ${lang} scene line. Output only the result.`
-        : `Rewrite the text inside <source> as natural ${lang}. Output only the result.`);
+        : mode === 'correct'
+            ? `Correct the text inside <source> as described. Answer only in the <corrected> and <changes> shape.`
+            : `Rewrite the text inside <source> as natural ${lang}. Output only the result.`);
 
     return [
         { role: 'system', content: systemParts.filter(Boolean).join('\n\n') },
@@ -176,6 +227,42 @@ export function tidySummary(text) {
     const joined = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
     const real = joined.replace(/[-*#>•_`:]/g, '').trim();
     return real.length < 3 ? '' : joined;
+}
+
+function unwrapTag(text, tag) {
+    const m = new RegExp(`<${tag}>\\s*([\\s\\S]*?)\\s*</${tag}>`, 'i').exec(text);
+    return m ? m[1] : null;
+}
+
+/**
+ * Read a correction answer. text: the corrected message. fixes: list, or null when the list could not be read.
+ * Without <corrected>, whatever is left outside <changes> is taken as the message.
+ */
+export function parseCorrection(raw) {
+    const out = String(raw ?? '');
+    let text = unwrapTag(out, 'corrected');
+    const changes = unwrapTag(out, 'changes');
+    const tagged = text !== null;
+    if (!tagged) text = out.replace(/<changes>[\s\S]*?(<\/changes>|$)/i, '').replace(/<\/?corrected>/gi, '');
+    let fixes = null;
+    if (changes !== null) {
+        fixes = [];
+        const re = /<fix\b([^>]*)>([\s\S]*?)<\/fix>/gi;
+        let m;
+        while ((m = re.exec(changes))) {
+            const type = (/type\s*=\s*["']?([a-z]+)/i.exec(m[1])?.[1] || '').toLowerCase();
+            const from = unwrapTag(m[2], 'from');
+            const to = unwrapTag(m[2], 'to');
+            if (from === null || to === null) continue;
+            fixes.push({
+                type: ['error', 'awkward', 'taste', 'meaning', 'rendered'].includes(type) ? type : 'awkward',
+                from: from.trim(), to: to.trim(), why: (unwrapTag(m[2], 'why') || '').trim(),
+            });
+        }
+        // A list with text in it but no readable fix is broken, not empty.
+        if (!fixes.length && /<fix\b/i.test(changes)) fixes = null;
+    }
+    return { text: text.trim(), fixes, tagged };
 }
 
 /** Flatten messages to plain text for text-completion profiles (no instruct template is mixed in). */

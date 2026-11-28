@@ -172,10 +172,14 @@ export function renderExtSettings() {
             <select class="text_pole iow-ext-select" data-set="targetLanguage">${targetOpts}</select>
             ${s.targetLanguage === '__custom' ? `<input type="text" class="text_pole" data-set="customTarget" value="${esc(s.customTarget)}" placeholder="${esc(t('set_target_custom_ph'))}">` : ''}
             <label>${esc(t('mode'))}</label>
-            <select class="text_pole iow-ext-select" data-set="mode">${opt('auto', t('mode_auto'), s.mode)}${opt('translate', t('mode_translate'), s.mode)}${opt('interpret', t('mode_interpret'), s.mode)}</select>
+            <select class="text_pole iow-ext-select" data-set="mode">${opt('auto', t('mode_auto'), s.mode)}${opt('translate', t('mode_translate'), s.mode)}${opt('interpret', t('mode_interpret'), s.mode)}${opt('correct', t('mode_correct'), s.mode)}</select>
             <div class="iow-hint">${esc(t('mode_ext_desc'))}</div>
             ${s.mode === 'auto' ? `<label>${esc(t('set_auto_mode'))}</label>
             <select class="text_pole iow-ext-select" data-set="autoMode">${opt('interpret', t('mode_interpret'), s.autoMode)}${opt('translate', t('mode_translate'), s.autoMode)}</select>` : ''}
+            <label>${esc(t('set_strength'))}</label>
+            <select class="text_pole iow-ext-select" data-set="correctStrength">${opt('minimal', t('strength_minimal'), s.correctStrength)}${opt('normal', t('strength_normal'), s.correctStrength)}${opt('natural', t('strength_natural'), s.correctStrength)}</select>
+            <div class="iow-hint">${esc(t('strength_ext_desc'))}</div>
+            ${check('studyMode', s.studyMode, t('set_study') + ' — ' + t('set_study_desc'))}
             <label>${esc(t('set_profile'))}</label>
             <select class="text_pole iow-ext-select" data-set="profileId">${profiles}</select>
             <label>${esc(t('set_after'))}</label>

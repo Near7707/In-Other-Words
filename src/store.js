@@ -76,7 +76,18 @@ export function slimRefs(refs) {
 }
 
 const KEEP = ['id', 'time', 'source', 'body', 'result', 'refs', 'tokens', 'room', 'roomName', 'mode', 'how', 'instruction',
-    'usedInstruction', 'pickedMode', 'instructionFromText', 'styleId', 'styleName'];
+    'usedInstruction', 'pickedMode', 'instructionFromText', 'styleId', 'styleName',
+    'strength', 'strengthHow', 'pickedStrength', 'study', 'fixes', 'explainMissing'];
+
+const FIX_TYPES = ['error', 'awkward', 'taste', 'meaning', 'rendered'];
+
+/** Fixes of a correction: [{ type, from, to, why }]. Anything else is dropped. */
+export function cleanFixes(list) {
+    if (!Array.isArray(list)) return null;
+    return list.filter(f => f && FIX_TYPES.includes(f.type) && typeof f.from === 'string' && typeof f.to === 'string')
+        .slice(0, 60)
+        .map(f => ({ type: f.type, from: f.from, to: f.to, why: typeof f.why === 'string' ? f.why : '' }));
+}
 
 /** One result now. Each one has an id, time and kind so a list can hold them later. */
 export function saveLast(run) {
@@ -101,7 +112,7 @@ export function loadLast() {
         if (data?.v !== LAST_FORMAT || !Array.isArray(data.items)) return null;
         const it = data.items[0];
         if (!it || typeof it.source !== 'string' || typeof it.result !== 'string') return null;
-        return { ...it, refs: slimRefs(it.refs) };
+        return { ...it, refs: slimRefs(it.refs), fixes: it.fixes === undefined ? undefined : cleanFixes(it.fixes) };
     } catch {
         return null;
     }

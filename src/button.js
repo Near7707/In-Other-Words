@@ -83,11 +83,11 @@ export function renderButton(state) {
     btn.dataset.state = state;
     const icon = state === 'busy' ? ICON_STOP : state === 'failed' ? ICON_ALERT : ICON_QUOTE;
     const mode = getSettings().mode;
-    const mark = mode === 'translate' ? t('mark_translate') : mode === 'interpret' ? t('mark_interpret') : '';
+    const mark = mode === 'translate' ? t('mark_translate') : mode === 'interpret' ? t('mark_interpret') : mode === 'correct' ? '✎' : '';
     btn.innerHTML = `${icon}<span class="iow-dot"></span>${mark ? `<span class="iow-mark">${mark}</span>` : ''}`;
     const label = state === 'busy' ? t('btn_cancel') : state === 'done' ? t('btn_done') : state === 'failed' ? t('btn_failed') : t('btn_translate');
     const hint = floatMode() ? t('btn_float_hint') : t('btn_hold_hint');
-    const modeText = mode === 'auto' ? t('mode_auto') : mode === 'translate' ? t('mode_translate') : t('mode_interpret');
+    const modeText = t({ auto: 'mode_auto', translate: 'mode_translate', interpret: 'mode_interpret', correct: 'mode_correct' }[mode] || 'mode_auto');
     btn.title = `${label} (${modeText}) · ${hint}`;
     btn.setAttribute('aria-label', label);
 }

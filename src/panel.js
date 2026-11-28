@@ -13,6 +13,8 @@ let panel = null;
 let view = 'refs'; // 'refs' | 'failed' | 'settings' | 'memo'
 /** Which groups are unfolded on the notes screen (kept while the page is open). */
 const memoOpen = { persona: true, char: true };
+/** The fix list on a past correction is unfolded until folded (kept while the page is open). */
+let fixesOpen = true;
 const MEMO_STORES = ['personaSummaries', 'personaNotes', 'charSummaries', 'charNotes'];
 let prevView = 'refs';
 let resizeObs = null;
@@ -308,18 +310,25 @@ function renderRefs() {
             <div class="iow-name">${esc(t('past_source'))}</div><div class="iow-past-text">${esc(run.source)}</div>
             <div class="iow-name">${esc(t('past_result'))}</div><div class="iow-past-text">${esc(run.result)}</div>
         </div>` : '';
-    return `${header(t(past ? 'past_title' : 'panel_title'))}
+    const correcting = run.mode === 'correct';
+    const study = correcting && run.study && !past;
+    const title = past ? (correcting ? 'past_title_correct' : 'past_title') : study ? 'study_title' : correcting ? 'panel_title_correct' : 'panel_title';
+    return `${header(t(title))}
         <div class="iow-body">
         ${pastRows}
+        ${past ? pastFixes(run) : ''}
+        ${study ? studyBlock(run) : ''}
         ${elsewhere ? '' : modeBlock(run)}
+        ${elsewhere ? '' : strengthBlock(run)}
         ${elsewhere ? '' : styleBlock(run)}
+        ${past ? '' : fixSummary(run)}
         ${refRow(Boolean(refs.persona || refs.character || refs.personaNote || refs.charNote), t(refs.group ? 'row_people_group' : 'row_people'), people.join(' · ') || t('ref_off'))}
         ${refRow(refs.entries.length > 0, refs.entries.length ? t('row_lore', { n: refs.entries.length }) : t('row_lore_none'), lore || '—')}
         ${refRow(turns > 0, t('row_recent', { n: turns }), tokens ? t('row_tokens', { n: Number(tokens).toLocaleString() }) : '—')}
         ${elsewhere ? '' : instructionBlock(run)}
         ${blocked ? `<div class="iow-desc" style="margin-top:8px">${esc(t(elsewhere ? 'past_other_blocked' : 'past_need_empty'))}</div>` : ''}
         <div class="iow-btns">
-            <button type="button" class="iow-btn-main${redoPending(run) && !blocked ? ' iow-btn-go' : ''}" data-act="retranslate"${dis}>${esc(t('btn_retranslate'))}</button>
+            <button type="button" class="iow-btn-main${redoPending(run) && !blocked ? ' iow-btn-go' : ''}" data-act="retranslate"${dis}>${esc(redoLabel(run))}</button>
             <button type="button" class="iow-btn-main" data-act="${past ? 'putSource' : 'undo'}"${dis}>${esc(t(past ? 'btn_put_source' : 'btn_undo'))}</button>
             <button type="button" class="iow-btn-main${sentDim}" data-act="viewsent">${esc(t('btn_view_sent'))}</button>
         </div>
@@ -340,9 +349,11 @@ function styleBlock(run) {
     const s = getSettings();
     if (!s.stylePresets.length && !run.styleId) return '';
     const changed = (s.stylePreset || '') !== (run.styleId || '');
+    // In correction the strength limits how far the style reaches.
+    const reach = correctNext(run) && strengthNow(run) !== 'natural' ? ` · ${t(`style_reach_${strengthNow(run)}`)}` : '';
     const note = changed
-        ? `<div class="iow-desc iow-desc-accent iow-ellipsis">${esc(t('style_picked'))}</div>`
-        : `<div class="iow-desc iow-ellipsis">${esc(run.styleName ? t('style_used', { name: run.styleName }) : t('style_used_none'))}</div>`;
+        ? `<div class="iow-desc iow-desc-accent iow-ellipsis">${esc(t(correctNext(run) ? 'style_picked_correct' : 'style_picked'))}</div>`
+        : `<div class="iow-desc iow-ellipsis">${esc((run.styleName ? t('style_used', { name: run.styleName }) : t('style_used_none')) + (run.styleName ? reach : ''))}</div>`;
     const opts = styleOptions(s).map(o => `<option value="${esc(o.value)}"${o.value === (s.stylePreset || '') ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
     return `<div class="iow-row iow-row-col">
         <div class="iow-row iow-row-flat"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div></div><select class="iow-select" data-style aria-label="${esc(t('style'))}">${opts}</select></div>
@@ -364,23 +375,123 @@ export function isPast(run) {
 }
 
 export function modeName(mode) {
-    return t(mode === 'interpret' ? 'mode_interpret' : mode === 'translate' ? 'mode_translate' : 'mode_auto');
+    return t({ interpret: 'mode_interpret', translate: 'mode_translate', correct: 'mode_correct' }[mode] || 'mode_auto');
+}
+
+function segButtons(values, current, attr, label) {
+    return values.map(v =>
+        `<button type="button" role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" ${attr}="${v}">${esc(label(v))}</button>`).join('');
 }
 
 function modeSeg(current, attr) {
-    return `<div class="iow-seg iow-seg-3" role="radiogroup">${['auto', 'translate', 'interpret'].map(m =>
-        `<button type="button" role="radio" aria-checked="${m === current}" class="${m === current ? 'on' : ''}" ${attr}="${m}">${esc(modeName(m))}</button>`).join('')}</div>`;
+    return `<div class="iow-seg iow-seg-4" role="radiogroup">${segButtons(['auto', 'translate', 'interpret', 'correct'], current, attr, modeName)}</div>`;
+}
+
+const STRENGTH_KEYS = { minimal: 'strength_minimal', normal: 'strength_normal', natural: 'strength_natural' };
+
+function strengthSeg(current, attr) {
+    return `<div class="iow-seg iow-seg-3" role="radiogroup">${segButtons(['minimal', 'normal', 'natural'], current, attr, v => t(STRENGTH_KEYS[v]))}</div>`;
+}
+
+/** Redo will correct (the mode picked for it, or the one it was done in). */
+function correctNext(run) {
+    return run.pickedMode ? run.pickedMode === 'correct' : run.mode === 'correct';
+}
+
+/** Strength the next correction uses: picked here, else the one this run used, else the setting. */
+function strengthNow(run) {
+    const used = run.mode === 'correct' && run.strength ? run.strength : getSettings().correctStrength;
+    return run.pickedStrength ?? used;
+}
+
+function redoLabel(run) {
+    return t(correctNext(run) ? 'btn_recorrect' : 'btn_retranslate');
+}
+
+/** Strength buttons in the confirm panel: like the mode buttons, they only pick for this message. */
+function strengthBlock(run) {
+    if (!correctNext(run)) return '';
+    const now = strengthNow(run);
+    const note = run.pickedStrength
+        ? `<div class="iow-desc iow-desc-accent">${esc(t('strength_picked', { s: t(STRENGTH_KEYS[now]) }))}</div>`
+        : `<div class="iow-desc">${esc(t(`strength_desc_${now}`))}</div>`;
+    return `<div class="iow-row iow-row-col">
+        <div class="iow-name">${esc(t('set_strength'))}</div>
+        ${strengthSeg(now, 'data-act="pickStrength" data-val')}
+        ${note}
+    </div>`;
+}
+
+const FIX_MARKS = { error: '🔴', awkward: '🟡', taste: '⚪', meaning: '⚠', rendered: '↪' };
+
+function fixCounts(fixes) {
+    return Object.keys(FIX_MARKS).map(k => {
+        const n = fixes.filter(f => f.type === k).length;
+        if (!n) return '';
+        return k === 'rendered' ? t('fix_rendered_n', { n }) : `${FIX_MARKS[k]} ${n}`;
+    }).filter(Boolean).join(' · ');
+}
+
+function fixRows(fixes) {
+    return fixes.map(f => `<div class="iow-fix">
+            <span class="iow-fix-mark" aria-label="${esc(t(`fix_${f.type}`))}">${FIX_MARKS[f.type]}</span>
+            <div class="iow-row-text">
+                <div class="iow-fix-line"><span class="iow-fix-from">${esc(f.from || '—')}</span> → <b>${esc(f.to || '—')}</b></div>
+                ${f.why ? `<div class="iow-desc">${esc(f.why)}</div>` : ''}
+            </div>
+        </div>`).join('');
+}
+
+function fixLegend() {
+    return `<div class="iow-desc iow-fix-legend">${esc(t('fix_legend'))}</div>`;
+}
+
+/** One line under the mode: how many fixes. Study mode shows the list instead. */
+function fixSummary(run) {
+    if (run.mode !== 'correct' || run.study) return '';
+    const fixes = run.fixes;
+    let head, desc;
+    if (!fixes) { head = t('fixes_title'); desc = t('fixes_unknown'); }
+    else if (!fixes.length) { head = t('fixes_none'); desc = t('fixes_none_desc'); }
+    else { head = t('fixes_n', { n: fixes.length }); desc = `${fixCounts(fixes)} · ${t('fixes_study_hint')}`; }
+    return `<div class="iow-row iow-row-col"><div class="iow-name">${esc(head)}</div><div class="iow-desc">${esc(desc)}</div></div>`;
+}
+
+/** Study mode: before and after, then every fix with its reason. */
+function studyBlock(run) {
+    const fixes = run.fixes || [];
+    const parts = [t('fixes_n', { n: fixes.length }), t(STRENGTH_KEYS[run.strength] || 'strength_normal')];
+    if (run.styleName) parts.push(t('style_named', { name: run.styleName }));
+    return `<div class="iow-row iow-row-col">
+            <div class="iow-name">${esc(t('study_before'))}</div><div class="iow-past-text iow-full iow-muted-text">${esc(run.source)}</div>
+            <div class="iow-name">${esc(t('study_after'))}</div><div class="iow-past-text iow-full">${esc(run.result)}</div>
+        </div>
+        ${run.explainMissing ? `<div class="iow-desc iow-desc-warn" style="margin-top:6px">${esc(t('t_no_explain'))}</div>` : ''}
+        ${!run.fixes ? '' : fixes.length
+        ? `<div class="iow-name iow-fix-head">${esc(parts.join(' · '))}</div>${fixRows(fixes)}${fixLegend()}`
+        : `<div class="iow-row iow-row-col"><div class="iow-name">${esc(t('fixes_none'))}</div><div class="iow-desc">${esc(t('fixes_none_desc'))}</div></div>`}`;
+}
+
+/** A past correction: the fix list (with reasons when they were kept) folds away. */
+function pastFixes(run) {
+    if (run.mode !== 'correct' || !run.fixes?.length) return '';
+    return `<button type="button" class="iow-fixfold" data-fixfold aria-expanded="${fixesOpen}">
+            <span class="iow-fold-arrow" aria-hidden="true">${fixesOpen ? '▾' : '▸'}</span>
+            <span class="iow-fixfold-text">${esc(`${t('fixes_n', { n: run.fixes.length })} · ${fixCounts(run.fixes)}`)}</span>
+            ${run.fixes.some(f => f.why) ? `<span class="iow-fixfold-kind">${esc(t('fixes_reasons'))}</span>` : ''}
+        </button>
+        ${fixesOpen ? fixRows(run.fixes) : ''}`;
 }
 
 /** Mode buttons in the confirm panel: another mode redoes this message that way. */
 function modeBlock(run) {
     const current = run.pickedMode ?? (run.how === 'auto' ? 'auto' : run.mode);
-    const key = run.how === 'auto' ? 'mode_used_auto' : run.how === 'once' ? 'mode_used_once' : 'mode_used_fixed';
+    const key = run.how === 'auto' ? (run.mode === 'correct' ? 'mode_used_auto_correct' : 'mode_used_auto') : run.how === 'once' ? 'mode_used_once' : 'mode_used_fixed';
     const used = t(key, { mode: modeName(run.mode) });
     // One line until a mode is picked; then the picked line shows under it.
     const note = run.pickedMode
-        ? `<div class="iow-desc">${esc(used)}</div><div class="iow-desc iow-desc-accent">${esc(t('mode_picked', { mode: modeName(run.pickedMode) }))}</div>`
-        : `<div class="iow-desc iow-ellipsis">${esc(`${used} · ${t('mode_pick_hint_short')}`)}</div>`;
+        ? `<div class="iow-desc">${esc(used)}</div><div class="iow-desc iow-desc-accent">${esc(t('mode_picked', { mode: modeName(run.pickedMode), btn: redoLabel(run) }))}</div>`
+        : `<div class="iow-desc iow-ellipsis">${esc(`${used} · ${t('mode_pick_hint_short', { btn: redoLabel(run) })}`)}</div>`;
     return `<div class="iow-row iow-row-col">
         <div class="iow-name">${esc(t('mode'))}</div>
         ${modeSeg(current, 'data-act="pickMode" data-val')}
@@ -392,7 +503,7 @@ function modeBlock(run) {
 function redoPending(run) {
     if (!run) return false;
     const styleChanged = (getSettings().stylePreset || '') !== (run.styleId || '');
-    return Boolean(run.pickedMode) || styleChanged || String(run.instruction ?? '').trim() !== String(run.usedInstruction ?? '').trim();
+    return Boolean(run.pickedMode) || Boolean(run.pickedStrength) || styleChanged || String(run.instruction ?? '').trim() !== String(run.usedInstruction ?? '').trim();
 }
 
 function instructionBlock(run) {
@@ -562,6 +673,11 @@ function renderSettings() {
                 <div class="iow-desc">${esc(t('mode_set_desc'))}</div>
             </div>
             ${s.mode === 'auto' ? `<div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_auto_mode'))}</div><div class="iow-desc">${esc(t('set_auto_mode_desc'))}</div></div>${select('autoMode', [{ value: 'interpret', label: t('mode_interpret') }, { value: 'translate', label: t('mode_translate') }], s.autoMode, t('set_auto_mode'))}</div>` : ''}
+            ${s.mode === 'auto' || s.mode === 'correct' ? `<div class="iow-row iow-row-col"><div class="iow-name">${esc(t('set_strength'))}</div>
+                ${strengthSeg(s.correctStrength, 'data-seg="correctStrength" data-val')}
+                <div class="iow-desc">${esc(t(`strength_set_desc_${s.correctStrength}`))}</div>
+            </div>
+            ${sw('studyMode', s.studyMode, 'set_study', 'set_study_desc')}` : ''}
             ${styleRow(s)}
             <div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_profile'))}</div><div class="iow-desc">${esc(t('set_profile_desc'))}</div></div>${select('profileId', profileOptions(s), s.profileId, t('set_profile'))}</div>
             <div class="iow-row iow-row-col"><div class="iow-name">${esc(t('set_after'))}</div>
@@ -655,6 +771,10 @@ function onPanelClick(e) {
             return render();
         }
         return actions?.[act]?.(el.dataset);
+    }
+    if (el.dataset.fixfold !== undefined) {
+        fixesOpen = !fixesOpen;
+        return render();
     }
     if (el.dataset.fold) {
         memoOpen[el.dataset.fold] = !memoOpen[el.dataset.fold];
