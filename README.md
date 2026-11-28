@@ -43,6 +43,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 - **After translating** (green dot), tap to see what was used, try another mode, add an instruction, redo, or undo.
 - A small letter on the button shows a fixed mode: **T** = Translate, **I** = Interpret. No letter = Auto.
 - **Long-press** (or right-click on PC) for quick settings. You can also open them from the **wand menu → In Other Words**, even when the button is hidden. All settings are in the Extensions panel.
+- **Last result** at the top of quick settings opens the last translation again, even after it was sent. Redo and Use original work when the input box is empty. Only the last one is kept, for the current chat, until you reload.
 
 ## Settings
 
@@ -127,6 +128,7 @@ AGPL-3.0
 - 통역은 바로 보내기로 설정해도 입력칸에 먼저 넣어요.
 - 버튼 위치는 폰과 넓은 화면(PC)이 따로 기억해요.
 - **길게 누르면**(PC는 오른쪽 클릭) 빠른 설정이 열려요. **마법봉 메뉴 → In Other Words**에서도 열 수 있어서, 버튼을 숨겨도 괜찮아요. 전체 설정은 확장 설정에 있어요.
+- 빠른 설정 맨 위 **지난 결과 보기**로 마지막 번역을 다시 열 수 있어요(보낸 뒤에도). 다시 번역·원문 넣기는 입력칸이 비어 있을 때 쓸 수 있어요. 마지막 하나만, 지금 채팅방에서, 새로고침 전까지 기억해요.
 
 ### 참고
 

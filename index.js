@@ -3,7 +3,7 @@ import { getSettings, saveSettings, onSettingsChanged, targetLanguageName, instr
 import { gatherReferences, getCurrentCharacter, buildCardText } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay } from './src/prompt.js';
 import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
-import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen } from './src/panel.js';
+import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup } from './src/util.js';
 import { initWand, ensureWandItem } from './src/wand.js';
@@ -198,8 +198,25 @@ function redo(mode) {
     translate({ source: lastRun.source, mode: keep, instruction: lastRun.instruction });
 }
 
+/** Opened again after sending: Redo and "Use original" would overwrite what is being typed now. */
+function blockedByInput() {
+    if (!isPast(lastRun) || !(textarea()?.value ?? '').trim()) return false;
+    toast('info', t('past_need_empty'));
+    refreshPanel({ lastRun });
+    return true;
+}
+
 const actions = {
-    retranslate: () => redo(),
+    retranslate: () => {
+        if (blockedByInput()) return;
+        redo();
+    },
+    putSource: () => {
+        if (!lastRun || blockedByInput()) return;
+        writeInput(lastRun.source);
+        closePanel();
+        setState('idle');
+    },
     retry: () => retry(),
     pickMode: (d) => {
         // Only picks. Nothing is sent until Redo, so a mode and an instruction can go out together.
@@ -301,7 +318,10 @@ function onUserInput(e) {
     if (state === 'done' || state === 'failed') {
         setState('idle');
         closePanel();
+        return;
     }
+    // The last result is open: its buttons depend on whether the input box is empty.
+    if (isPanelOpen()) refreshPanel({ lastRun, lastError });
 }
 
 function init() {

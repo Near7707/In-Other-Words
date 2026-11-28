@@ -143,10 +143,10 @@
 #iow_panel * { box-sizing: border-box; }
 
 /* text roles */
-#iow_panel .iow-title { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--iow-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#iow_panel .iow-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: var(--iow-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #iow_panel .iow-name { font-size: 14px; font-weight: 600; color: var(--iow-text); line-height: 1.3; }
 #iow_panel .iow-desc { font-size: 12.5px; font-weight: 400; color: var(--iow-muted); line-height: 1.4; margin-top: 2px; }
-#iow_panel .iow-cap { font-size: 12px; font-weight: 700; color: var(--iow-muted); letter-spacing: 0.04em; text-transform: uppercase; margin: 14px 4px 6px; }
+#iow_panel .iow-cap { font-size: 12px; font-weight: 700; color: var(--iow-muted); letter-spacing: 0.04em; text-transform: uppercase; margin: 10px 4px 5px; }
 #iow_panel .iow-foot { font-size: 12.5px; color: var(--iow-muted); text-align: center; margin: 14px 0 4px; line-height: 1.5; }
 #iow_panel .iow-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -154,11 +154,11 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    padding: 8px 8px 4px 16px;
+    padding: 6px 6px 2px 14px;
     flex: none;
 }
 #iow_panel .iow-body {
-    padding: 0 16px 14px;
+    padding: 0 14px 12px;
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -168,9 +168,9 @@
 
 /* buttons — forced so user themes cannot repaint them */
 #iow_panel button.iow-ico {
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px;
     border-radius: 9px !important;
     border: none !important;
     background: transparent !important;
@@ -185,10 +185,10 @@
     touch-action: manipulation;
 }
 #iow_panel button.iow-ico:hover { color: var(--iow-text) !important; }
-#iow_panel .iow-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+#iow_panel .iow-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 #iow_panel .iow-btns.iow-btns-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #iow_panel button.iow-btn-main {
-    height: 42px !important;
+    height: 38px !important;
     min-width: 0;
     border-radius: 10px !important;
     border: 1px solid var(--iow-border) !important;
@@ -240,7 +240,7 @@
 #iow_panel button.iow-btn-sub:disabled { opacity: 0.55; cursor: default; }
 
 /* rows */
-#iow_panel .iow-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--iow-line); }
+#iow_panel .iow-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--iow-line); }
 #iow_panel .iow-row:last-child { border-bottom: none; }
 #iow_panel .iow-row.iow-row-col { flex-direction: column; align-items: stretch; gap: 6px; }
 #iow_panel .iow-row-text { flex: 1; min-width: 0; }
@@ -294,7 +294,7 @@
 }
 #iow_panel input.iow-input {
     width: 100%;
-    height: 40px !important;
+    height: 38px !important;
     margin: 0 !important;
     border: 1px solid var(--iow-border) !important;
     border-radius: 10px !important;
@@ -333,7 +333,7 @@
 
 #iow_panel .iow-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--iow-field); border: 1px solid var(--iow-line); border-radius: 10px; padding: 3px; }
 #iow_panel .iow-seg button {
-    height: 34px !important;
+    height: 32px !important;
     min-width: 0;
     border-radius: 8px !important;
     border: none !important;
@@ -425,3 +425,7 @@
 #iow_ext_settings select.iow-ext-select option { background: var(--iow-x-bg) !important; color: var(--iow-x-text) !important; }
 #iow_ext_settings select.iow-ext-select option:checked,
 #iow_ext_settings select.iow-ext-select option:hover { background: var(--iow-x-pick) !important; color: var(--iow-x-on-pick) !important; }
+
+/* last result: original and result lines, opened again after sending */
+#iow_panel .iow-past-text { font-size: 13px; color: var(--iow-text); line-height: 1.4; word-break: break-word; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#iow_panel button.iow-btn-main:disabled { opacity: 0.5; cursor: default; }

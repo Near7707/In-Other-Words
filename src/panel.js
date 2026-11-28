@@ -33,6 +33,7 @@ export function openPanel(which, payload) {
         panel.addEventListener('change', onPanelChange);
         panel.addEventListener('input', onPanelInput);
         panel.addEventListener('keydown', onPanelKey);
+        panel.addEventListener('focusin', onPanelFocus);
         document.body.appendChild(panel);
         document.addEventListener('pointerdown', onOutsideDown, true);
         document.addEventListener('click', onOutsideClick, true);
@@ -55,6 +56,8 @@ export function closePanel() {
     if (!panel) return;
     panel.remove();
     panel = null;
+    focusTimers.forEach(clearTimeout);
+    focusTimers = [];
     document.removeEventListener('pointerdown', onOutsideDown, true);
     // the click listener stays until it has eaten the click that closed us (it removes itself)
     if (!swallowClick) document.removeEventListener('click', onOutsideClick, true);
@@ -138,7 +141,7 @@ function placePanel() {
     const natural = (head?.offsetHeight || 0) + (body?.scrollHeight || 0) + 2;
     // Short panels sit above the input box; long ones may cover it, down to the bottom of what you can see.
     const aboveInput = Math.min(area.top + area.height, inputTopFixed() ?? Infinity) - 8;
-    const screenBottom = area.top + area.height - safeBottom() - 8;
+    const screenBottom = area.top + area.height - safeBottom() - 20;
     const bottomEdge = natural > 40 && natural <= aboveInput - topEdge ? aboveInput : Math.max(aboveInput, screenBottom);
     let maxH = Math.max(160, bottomEdge - topEdge);
     let height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
@@ -157,6 +160,31 @@ function placePanel() {
     panel.style.setProperty('top', `${Math.round(top)}px`, 'important');
     panel.style.setProperty('height', `${height}px`, 'important');
     panel.style.setProperty('max-height', `${Math.round(maxH)}px`, 'important');
+    keepFieldInView();
+}
+
+/**
+ * iPhone: with the keyboard up the panel shrinks to the space above it, and Safari does not
+ * scroll a fixed panel's content to the focused box (a finger swipe may not either).
+ * So the body is scrolled here, by our own numbers, until the box sits at the bottom of the panel.
+ */
+function keepFieldInView() {
+    const el = document.activeElement;
+    if (!panel || !(el instanceof HTMLElement) || !panel.contains(el) || !el.matches('input, textarea')) return;
+    const body = panel.querySelector('.iow-body');
+    if (!body || !body.contains(el)) return;
+    const top = el.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+    const bottom = top + el.offsetHeight + 12;
+    if (bottom > body.scrollTop + body.clientHeight) body.scrollTop = bottom - body.clientHeight;
+    else if (top - 8 < body.scrollTop) body.scrollTop = Math.max(0, top - 8);
+}
+
+let focusTimers = [];
+function onPanelFocus(e) {
+    if (!e.target?.matches?.('input, textarea')) return;
+    // the keyboard slides up over about half a second; place again as it settles
+    focusTimers.forEach(clearTimeout);
+    focusTimers = [0, 250, 500, 800].map(ms => setTimeout(placePanel, ms));
 }
 
 /** Same rule as the other extensions: narrow screens count as phones. */
@@ -243,19 +271,41 @@ function renderRefs() {
     if (refs.group) people.push(t('t_group_no_summary'));
     const lore = refs.entries.map(e => (e.hit ? `${e.title} (${t('ref_keyword', { k: e.hit })})` : e.title)).join(' · ');
     const turns = Math.ceil(refs.recent.length / 2);
-    return `${header(t('panel_title'))}
+    const past = isPast(run);
+    const blocked = past && !inputEmpty();
+    const dis = blocked ? ' disabled' : '';
+    const pastRows = past ? `<div class="iow-row iow-row-col">
+            <div class="iow-name">${esc(t('past_source'))}</div><div class="iow-past-text">${esc(run.source)}</div>
+            <div class="iow-name">${esc(t('past_result'))}</div><div class="iow-past-text">${esc(run.result)}</div>
+        </div>` : '';
+    return `${header(t(past ? 'past_title' : 'panel_title'))}
         <div class="iow-body">
+        ${pastRows}
         ${modeBlock(run)}
         ${refRow(Boolean(refs.persona || refs.character), t(refs.group ? 'row_people_group' : 'row_people'), people.join(' · ') || t('ref_off'))}
         ${refRow(refs.entries.length > 0, refs.entries.length ? t('row_lore', { n: refs.entries.length }) : t('row_lore_none'), lore || '—')}
         ${refRow(turns > 0, t('row_recent', { n: turns }), tokens ? t('row_tokens', { n: Number(tokens).toLocaleString() }) : '—')}
         ${instructionBlock(run)}
+        ${blocked ? `<div class="iow-desc" style="margin-top:8px">${esc(t('past_need_empty'))}</div>` : ''}
         <div class="iow-btns">
-            <button type="button" class="iow-btn-main${redoPending(run) ? ' iow-btn-go' : ''}" data-act="retranslate">${esc(t('btn_retranslate'))}</button>
-            <button type="button" class="iow-btn-main" data-act="undo">${esc(t('btn_undo'))}</button>
+            <button type="button" class="iow-btn-main${redoPending(run) && !blocked ? ' iow-btn-go' : ''}" data-act="retranslate"${dis}>${esc(t('btn_retranslate'))}</button>
+            <button type="button" class="iow-btn-main" data-act="${past ? 'putSource' : 'undo'}"${dis}>${esc(t(past ? 'btn_put_source' : 'btn_undo'))}</button>
             <button type="button" class="iow-btn-main" data-act="viewsent">${esc(t('btn_view_sent'))}</button>
         </div>
         </div>`;
+}
+
+function inputText() {
+    return /** @type {HTMLTextAreaElement|null} */ (document.getElementById('send_textarea'))?.value ?? '';
+}
+
+function inputEmpty() {
+    return inputText().trim() === '';
+}
+
+/** The result is no longer waiting in the input box (sent, or the box was changed). */
+export function isPast(run) {
+    return Boolean(run) && inputText() !== run.result;
 }
 
 export function modeName(mode) {
@@ -271,13 +321,15 @@ function modeSeg(current, attr) {
 function modeBlock(run) {
     const current = run.pickedMode ?? (run.how === 'auto' ? 'auto' : run.mode);
     const key = run.how === 'auto' ? 'mode_used_auto' : run.how === 'once' ? 'mode_used_once' : 'mode_used_fixed';
-    const second = run.pickedMode
-        ? `<div class="iow-desc iow-desc-accent">${esc(t('mode_picked', { mode: modeName(run.pickedMode) }))}</div>`
-        : `<div class="iow-desc">${esc(t('mode_pick_hint'))}</div>`;
+    const used = t(key, { mode: modeName(run.mode) });
+    // One line until a mode is picked; then the picked line shows under it.
+    const note = run.pickedMode
+        ? `<div class="iow-desc">${esc(used)}</div><div class="iow-desc iow-desc-accent">${esc(t('mode_picked', { mode: modeName(run.pickedMode) }))}</div>`
+        : `<div class="iow-desc iow-ellipsis">${esc(`${used} · ${t('mode_pick_hint_short')}`)}</div>`;
     return `<div class="iow-row iow-row-col">
         <div class="iow-name">${esc(t('mode'))}</div>
         ${modeSeg(current, 'data-act="pickMode" data-val')}
-        <div><div class="iow-desc">${esc(t(key, { mode: modeName(run.mode) }))}</div>${second}</div>
+        <div>${note}</div>
     </div>`;
 }
 
@@ -291,7 +343,6 @@ function instructionBlock(run) {
     return `<div class="iow-row iow-row-col">
         <div class="iow-name-line"><div class="iow-name">${esc(t('instr'))}</div>${badge}</div>
         <input type="text" class="iow-input" data-instr value="${esc(run.instruction || '')}" placeholder="${esc(t('instr_ph'))}" aria-label="${esc(t('instr'))}" enterkeyhint="go">
-        <div class="iow-desc">${esc(t('instr_desc'))}</div>
     </div>`;
 }
 
@@ -334,6 +385,10 @@ function renderSettings() {
     const hasBack = Boolean(data.lastRun) || Boolean(data.lastError);
     return `${header(t('panel_settings'), { back: hasBack, gear: false })}
     <div class="iow-body iow-settings">
+        <div class="iow-row">
+            <div class="iow-row-text"><div class="iow-desc iow-ellipsis">${esc(data.lastRun ? data.lastRun.result : t('qs_last_none'))}</div></div>
+            <div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="showLast"${data.lastRun ? '' : ' disabled'}>${esc(t('qs_last'))}</button></div>
+        </div>
         <div class="iow-cap">${esc(t('qs_cap_translation'))}</div>
         <div class="iow-card">
             <div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_target'))}</div></div>${select('targetLanguage', languageOptions(s), s.targetLanguage, t('set_target'))}</div>
@@ -412,6 +467,12 @@ function onPanelClick(e) {
         if (act === 'close') return closePanel();
         if (act === 'settings') { prevView = view; view = 'settings'; return render(); }
         if (act === 'back') { view = prevView === 'settings' ? 'refs' : prevView; return render(); }
+        if (act === 'showLast') {
+            if (!data.lastRun) return;
+            prevView = 'settings';
+            view = 'refs';
+            return render();
+        }
         return actions?.[act]?.(el.dataset);
     }
     if (el.dataset.set && el.classList.contains('iow-switch')) {
