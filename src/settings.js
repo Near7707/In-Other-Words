@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.1.8';
+export const VERSION = '0.1.9';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -31,7 +31,7 @@ export const defaults = Object.freeze({
     format: SETTINGS_FORMAT,
     showButton: true,
     buttonPlace: 'float', // 'float' | 'bar'
-    floatPos: null, // { v, x, y } centre as a share of the window
+    floatPos: null, // { v: 2, narrow: {x,y}|null, wide: {x,y}|null } centre as a share of the visible screen
     targetLanguage: 'English',
     customTarget: '',
     profileId: '',
@@ -62,11 +62,21 @@ export function getSettings() {
     if (!s.charSummaries || typeof s.charSummaries !== 'object') s.charSummaries = {};
     if (!Array.isArray(s.notes)) s.notes = [];
     if (s.buttonPlace !== 'bar') s.buttonPlace = 'float';
+    s.floatPos = migrateFloatPos(s.floatPos);
     s.recentTurns = clampInt(s.recentTurns, 0, 10, defaults.recentTurns);
     s.maxEntries = clampInt(s.maxEntries, 0, 10, defaults.maxEntries);
     s.maxTokens = clampInt(s.maxTokens, 100, 8000, defaults.maxTokens);
     s.format = SETTINGS_FORMAT;
     return s;
+}
+
+/** Phone and PC keep their own button spot. The old single spot (v1) is copied to both. */
+function migrateFloatPos(p) {
+    const ok = q => q && Number.isFinite(q.x) && Number.isFinite(q.y);
+    if (!p || typeof p !== 'object') return null;
+    if (p.v === 1) return ok(p) ? { v: 2, narrow: { x: p.x, y: p.y }, wide: { x: p.x, y: p.y } } : null;
+    if (p.v === 2) return { v: 2, narrow: ok(p.narrow) ? p.narrow : null, wide: ok(p.wide) ? p.wide : null };
+    return null;
 }
 
 export function saveSettings() {

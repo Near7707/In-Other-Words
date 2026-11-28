@@ -134,7 +134,7 @@ export function renderExtSettings() {
             ${check('showButton', s.showButton, t('set_show_button'))}
             <label>${esc(t('set_button_place'))}</label>
             <select class="text_pole iow-ext-select" data-set="buttonPlace">${opt('float', t('place_float'), s.buttonPlace)}${opt('bar', t('place_bar'), s.buttonPlace)}</select>
-            ${s.buttonPlace === 'float' ? `<div class="iow-ext-btns"><div class="menu_button" data-act="resetButton">${esc(t('btn_reset_pos'))}</div></div>` : ''}
+            ${s.buttonPlace === 'float' ? `<div class="iow-ext-btns"><div class="menu_button" data-act="resetButton">${esc(t('btn_reset_pos'))}</div></div><div class="iow-hint">${esc(t('reset_pos_hint'))}</div>` : ''}
             <label>${esc(t('set_language'))}</label>
             <select class="text_pole iow-ext-select" data-set="uiLanguage">${opt('auto', t('lang_auto'), s.uiLanguage)}${opt('en', 'English', s.uiLanguage)}${opt('ko', '한국어', s.uiLanguage)}</select>
             <div class="iow-ext-foot">

@@ -9,7 +9,16 @@ const ICON_ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 
 const FLOAT_SIZE = 44;
 const EDGE = 6;
-const POS_FORMAT = 1;
+const POS_FORMAT = 2;
+
+/**
+ * Which saved spot to use. Decided by the device's screen, not the window height, so an iPad keyboard
+ * does not flip it while typing. Phone-sized screens and narrow windows are 'narrow'.
+ */
+function screenKind() {
+    const shortSide = Math.min(window.screen?.width || 0, window.screen?.height || 0);
+    return window.innerWidth >= 600 && shortSide >= 600 ? 'wide' : 'narrow';
+}
 
 let handlers = { tap: () => {}, hold: () => {} };
 let formObserver = null;
@@ -93,10 +102,11 @@ export function placeFloat() {
     if (!btn || !btn.classList.contains('iow-float')) return;
     const area = visibleArea();
     const bottom = Math.min(area.top + area.height, inputTopFixed() ?? Infinity);
-    const pos = getSettings().floatPos;
+    const saved = getSettings().floatPos;
+    const pos = saved?.v === POS_FORMAT ? saved[screenKind()] : null;
     let cx;
     let cy;
-    if (pos && pos.v === POS_FORMAT && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
         cx = area.left + pos.x * area.width;
         cy = area.top + pos.y * area.height;
     } else {
@@ -111,8 +121,11 @@ export function placeFloat() {
     btn.style.setProperty('top', `${Math.round(top)}px`, 'important');
 }
 
+/** Back to the first spot, for this kind of screen only. */
 export function resetFloatPosition() {
-    getSettings().floatPos = null;
+    const s = getSettings();
+    if (s.floatPos?.v === POS_FORMAT) s.floatPos[screenKind()] = null;
+    else s.floatPos = null;
     saveSettings();
     placeFloat();
 }
@@ -162,8 +175,9 @@ function bind(btn) {
                 const area = visibleArea();
                 const left = parseFloat(btn.style.left) || 0;
                 const top = parseFloat(btn.style.top) || 0;
-                getSettings().floatPos = {
-                    v: POS_FORMAT,
+                const s = getSettings();
+                if (s.floatPos?.v !== POS_FORMAT) s.floatPos = { v: POS_FORMAT, narrow: null, wide: null };
+                s.floatPos[screenKind()] = {
                     x: (left - area.left + FLOAT_SIZE / 2) / area.width,
                     y: (top - area.top + FLOAT_SIZE / 2) / area.height,
                 };

@@ -12,6 +12,7 @@ const en = {
     place_float: 'Floating (drag to move)',
     place_bar: 'In the input bar (left)',
     btn_reset_pos: 'Reset button position',
+    reset_pos_hint: 'Phones and wide screens keep their own spot. Reset moves only the one you are using now.',
 
     panel_title: 'Used for this translation',
     panel_settings: 'Settings',
@@ -154,6 +155,7 @@ const ko = {
     place_float: '떠 있는 버튼 (끌어서 옮기기)',
     place_bar: '입력줄 안 (왼쪽)',
     btn_reset_pos: '버튼 위치 처음으로',
+    reset_pos_hint: '폰과 넓은 화면(PC)은 위치를 따로 기억해요. 처음으로는 지금 쓰는 화면만 되돌려요.',
 
     panel_title: '이번 번역에 참고한 것',
     panel_settings: '설정',
