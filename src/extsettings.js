@@ -2,11 +2,13 @@ import { t, setLanguage } from './i18n.js';
 import { getSettings, saveSettings, notifySettingsChanged, onSettingsChanged, TARGET_LANGUAGES, VERSION, clampInt, badMark } from './settings.js';
 import { profileOptions } from './panel.js';
 import { getCurrentCharacter, isGroupChat } from './refs.js';
+import { currentPersonaAvatar } from './store.js';
 import { esc, confirmPopup, toast, uid, isDarkTheme } from './util.js';
 
 let root = null;
 let actions = null;
 let editingNoteId = null;
+let editingStyleId = null;
 
 export function initExtSettings(acts) {
     actions = acts;
@@ -47,6 +49,48 @@ function renderSummary() {
         <div class="iow-ext-btns">
             <div class="menu_button" data-act="makeSummary">${esc(saved ? t('btn_remake_summary') : t('btn_make_summary'))}</div>
         </div>`;
+}
+
+function renderPersonaNote() {
+    const s = getSettings();
+    const avatar = currentPersonaAvatar();
+    if (!avatar) return `<div class="iow-hint">${esc(t('pnote_unknown'))}</div>`;
+    let name = '';
+    try { name = SillyTavern.getContext().name1 || ''; } catch { /* ignore */ }
+    const saved = s.personaNotes[avatar]?.text || '';
+    return `<div class="iow-hint">${esc(t('summary_for', { name }))}</div>
+        <textarea class="text_pole textarea_compact" rows="4" data-pnote="${esc(avatar)}" placeholder="${esc(t('pnote_ph'))}">${esc(saved)}</textarea>`;
+}
+
+function renderStyleForm(p) {
+    return `<div class="iow-note-form" data-style-form="${esc(p.id)}">
+        <label>${esc(t('style_name'))}<input type="text" class="text_pole" data-sf="name" value="${esc(p.name)}" placeholder="${esc(t('style_name_ph'))}"></label>
+        <label>${esc(t('style_text'))}<textarea class="text_pole textarea_compact" rows="3" data-sf="text" placeholder="${esc(t('style_text_ph'))}">${esc(p.text)}</textarea></label>
+        <div class="iow-ext-btns">
+            <div class="menu_button" data-act="saveStyle">${esc(t('btn_save'))}</div>
+            <div class="menu_button" data-act="closeStyle">${esc(t('btn_close'))}</div>
+        </div>
+    </div>`;
+}
+
+function renderStyles() {
+    const s = getSettings();
+    const items = s.stylePresets.map(p => {
+        if (p.id === editingStyleId) return renderStyleForm(p);
+        return `<div class="iow-note">
+            <span class="iow-note-label">${esc(p.name || '—')}</span>
+            <div class="menu_button" data-act="editStyle" data-id="${esc(p.id)}">${esc(t('btn_edit'))}</div>
+            <div class="menu_button" data-act="deleteStyle" data-id="${esc(p.id)}">${esc(t('btn_delete'))}</div>
+        </div>`;
+    }).join('');
+    const newForm = editingStyleId && !s.stylePresets.some(p => p.id === editingStyleId)
+        ? renderStyleForm({ id: editingStyleId, name: '', text: '' })
+        : '';
+    const choose = [opt('', t('style_none'), s.stylePreset), ...s.stylePresets.map(p => opt(p.id, p.name || '—', s.stylePreset))].join('');
+    return `<label>${esc(t('style_current'))}</label>
+        <select class="text_pole iow-ext-select" data-set="stylePreset">${choose}</select>
+        <div class="iow-notes">${items || `<div class="iow-hint">${esc(t('styles_empty'))}</div>`}${newForm}</div>
+        ${editingStyleId ? '' : `<div class="menu_button" data-act="addStyle">${esc(t('btn_add_style'))}</div>`}`;
 }
 
 function renderNoteForm(note) {
@@ -135,15 +179,23 @@ export function renderExtSettings() {
             <div class="iow-hint">${esc(t('summary_desc'))}</div>
             <div data-summary-box>${renderSummary()}</div>
 
+            <h4 data-iow-sec="personaNote">${esc(t('sec_pnote'))}</h4>
+            <div class="iow-hint">${esc(t('pnote_desc'))}</div>
+            <div data-pnote-box>${renderPersonaNote()}</div>
+
             <h4>${esc(t('sec_notes'))}</h4>
             <div class="iow-hint">${esc(t('notes_desc'))}</div>
             <div data-notes-box>${renderNotes()}</div>
 
-            <h4>${esc(t('sec_style'))}</h4>
+            <h4 data-iow-sec="style">${esc(t('sec_style'))}</h4>
             <label>${esc(t('set_avoid'))}</label>
             <textarea class="text_pole textarea_compact" rows="4" data-set="avoidPhrases">${esc(s.avoidPhrases)}</textarea>
             <label>${esc(t('set_extra'))}</label>
             <textarea class="text_pole textarea_compact" rows="2" data-set="extraInstructions" placeholder="${esc(t('set_extra_ph'))}">${esc(s.extraInstructions)}</textarea>
+            <div class="iow-hint">${esc(t('set_extra_desc'))}</div>
+            <label>${esc(t('sec_styles'))}</label>
+            <div class="iow-hint">${esc(t('styles_desc'))}</div>
+            <div data-styles-box>${renderStyles()}</div>
 
             <h4>${esc(t('sec_screen'))}</h4>
             ${check('showButton', s.showButton, t('set_show_button'))}
@@ -172,6 +224,17 @@ export function refreshProfileSelects() {
     if (!sel) return;
     const s = getSettings();
     sel.innerHTML = profileOptions(s).map(o => opt(o.value, o.label, s.profileId)).join('');
+}
+
+/** The persona-note part follows the persona in use. */
+export function refreshPersonaNoteBox() {
+    const box = root?.querySelector('[data-pnote-box]');
+    if (box && !box.contains(document.activeElement)) box.innerHTML = renderPersonaNote();
+}
+
+function refreshStyles() {
+    const box = root?.querySelector('[data-styles-box]');
+    if (box) box.innerHTML = renderStyles();
 }
 
 /** Only the character-summary part follows the open chat. */
@@ -220,6 +283,15 @@ function onInput(e) {
         saveSettings();
         return;
     }
+    if (el.dataset?.pnote !== undefined) {
+        const s = getSettings();
+        const text = el.value;
+        if (text.trim()) s.personaNotes[el.dataset.pnote] = { text, updated: Date.now() };
+        else delete s.personaNotes[el.dataset.pnote];
+        saveSettings();
+        notifySettingsChanged('ext');
+        return;
+    }
     if (el.dataset?.nf === 'keywords') showKeywordWarning(el.closest('[data-note-form]'));
 }
 
@@ -238,6 +310,50 @@ async function onClick(e) {
     if (act === 'viewsent') return actions?.viewsent?.();
     if (act === 'makeSummary') return actions?.makeSummary?.();
     if (act === 'resetButton') return actions?.resetButton?.();
+    if (act === 'addStyle') {
+        editingStyleId = uid();
+        refreshStyles();
+        return;
+    }
+    if (act === 'editStyle') {
+        editingStyleId = el.dataset.id;
+        refreshStyles();
+        return;
+    }
+    if (act === 'closeStyle') {
+        editingStyleId = null;
+        refreshStyles();
+        return;
+    }
+    if (act === 'saveStyle') {
+        const form = el.closest('[data-style-form]');
+        const name = String(form.querySelector('[data-sf="name"]').value || '').trim();
+        const text = String(form.querySelector('[data-sf="text"]').value || '').trim();
+        if (!name) {
+            toast('warning', t('style_need_name'));
+            return;
+        }
+        const item = { id: form.dataset.styleForm, name, text };
+        const i = s.stylePresets.findIndex(p => p.id === item.id);
+        if (i >= 0) s.stylePresets[i] = item; else s.stylePresets.push(item);
+        editingStyleId = null;
+        saveSettings();
+        refreshStyles();
+        notifySettingsChanged('ext');
+        return;
+    }
+    if (act === 'deleteStyle') {
+        const p = s.stylePresets.find(x => x.id === el.dataset.id);
+        if (!p) return;
+        const ok = await confirmPopup(t('style_delete_confirm', { name: p.name || '—' }));
+        if (!ok) return;
+        s.stylePresets = s.stylePresets.filter(x => x.id !== p.id);
+        if (s.stylePreset === p.id) s.stylePreset = '';
+        saveSettings();
+        refreshStyles();
+        notifySettingsChanged('ext');
+        return;
+    }
     if (act === 'addNote') {
         editingNoteId = uid();
         refreshNotes();

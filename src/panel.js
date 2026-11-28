@@ -1,5 +1,6 @@
 import { t, setLanguage } from './i18n.js';
 import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark } from './settings.js';
+import { currentRoomKey, currentPersonaAvatar } from './store.js';
 import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom } from './util.js';
 import { getCurrentCharacter, isGroupChat } from './refs.js';
 
@@ -138,7 +139,7 @@ function placePanel() {
     // natural height of the content
     const head = panel.querySelector('.iow-head');
     const body = panel.querySelector('.iow-body');
-    const natural = (head?.offsetHeight || 0) + (body?.scrollHeight || 0) + 2;
+    const natural = (head?.offsetHeight || 0) + contentHeight(body) + 2;
     // Short panels sit above the input box; long ones may cover it, down to the bottom of what you can see.
     const aboveInput = Math.min(area.top + area.height, inputTopFixed() ?? Infinity) - 8;
     const screenBottom = area.top + area.height - safeBottom() - 20;
@@ -161,6 +162,19 @@ function placePanel() {
     panel.style.setProperty('height', `${height}px`, 'important');
     panel.style.setProperty('max-height', `${Math.round(maxH)}px`, 'important');
     keepFieldInView();
+}
+
+/**
+ * Height of what is inside the body. scrollHeight is never less than the body's own height,
+ * so after a tall view (quick settings) a short one would keep the tall size. Measured from the last child instead.
+ */
+function contentHeight(body) {
+    if (!body) return 0;
+    const last = body.lastElementChild;
+    if (!last) return body.scrollHeight;
+    const pad = (Number.parseFloat(getComputedStyle(body).paddingBottom) || 0) + (Number.parseFloat(getComputedStyle(last).marginBottom) || 0);
+    const h = last.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop + pad;
+    return h > 0 ? Math.ceil(h) : body.scrollHeight;
 }
 
 /**
@@ -266,33 +280,62 @@ function renderRefs() {
     if (!run) return renderSettings();
     const { refs, tokens } = run;
     const people = [];
-    if (refs.persona) people.push(refs.persona.text ? t('ref_persona_full', { name: refs.persona.name }) : t('ref_persona_none'));
+    if (refs.persona) people.push(refs.persona.has ? t('ref_persona_full', { name: refs.persona.name }) : t('ref_persona_none'));
+    if (refs.personaNote) people.push(t('ref_persona_note'));
     if (refs.character) people.push(t(refs.character.kind === 'summary' ? 'ref_char_summary' : 'ref_char_excerpt', { name: refs.character.name }));
     if (refs.group) people.push(t('t_group_no_summary'));
     const lore = refs.entries.map(e => (e.hit ? `${e.title} (${t('ref_keyword', { k: e.hit })})` : e.title)).join(' · ');
-    const turns = Math.ceil(refs.recent.length / 2);
-    const past = isPast(run);
-    const blocked = past && !inputEmpty();
+    const turns = Math.ceil((refs.recentCount || 0) / 2);
+    const elsewhere = isOtherRoom(run);
+    const past = elsewhere || isPast(run);
+    const blocked = elsewhere || (past && !inputEmpty());
     const dis = blocked ? ' disabled' : '';
+    const sentDim = actions?.hasSent?.() ? '' : ' iow-dim';
     const pastRows = past ? `<div class="iow-row iow-row-col">
+            ${elsewhere ? `<div class="iow-desc iow-desc-accent iow-ellipsis">${esc(t('past_other_chat', { name: run.roomName || '—' }))}</div>` : ''}
             <div class="iow-name">${esc(t('past_source'))}</div><div class="iow-past-text">${esc(run.source)}</div>
             <div class="iow-name">${esc(t('past_result'))}</div><div class="iow-past-text">${esc(run.result)}</div>
         </div>` : '';
     return `${header(t(past ? 'past_title' : 'panel_title'))}
         <div class="iow-body">
         ${pastRows}
-        ${modeBlock(run)}
-        ${refRow(Boolean(refs.persona || refs.character), t(refs.group ? 'row_people_group' : 'row_people'), people.join(' · ') || t('ref_off'))}
+        ${elsewhere ? '' : modeBlock(run)}
+        ${elsewhere ? '' : styleBlock(run)}
+        ${refRow(Boolean(refs.persona || refs.character || refs.personaNote), t(refs.group ? 'row_people_group' : 'row_people'), people.join(' · ') || t('ref_off'))}
         ${refRow(refs.entries.length > 0, refs.entries.length ? t('row_lore', { n: refs.entries.length }) : t('row_lore_none'), lore || '—')}
         ${refRow(turns > 0, t('row_recent', { n: turns }), tokens ? t('row_tokens', { n: Number(tokens).toLocaleString() }) : '—')}
-        ${instructionBlock(run)}
-        ${blocked ? `<div class="iow-desc" style="margin-top:8px">${esc(t('past_need_empty'))}</div>` : ''}
+        ${elsewhere ? '' : instructionBlock(run)}
+        ${blocked ? `<div class="iow-desc" style="margin-top:8px">${esc(t(elsewhere ? 'past_other_blocked' : 'past_need_empty'))}</div>` : ''}
         <div class="iow-btns">
             <button type="button" class="iow-btn-main${redoPending(run) && !blocked ? ' iow-btn-go' : ''}" data-act="retranslate"${dis}>${esc(t('btn_retranslate'))}</button>
             <button type="button" class="iow-btn-main" data-act="${past ? 'putSource' : 'undo'}"${dis}>${esc(t(past ? 'btn_put_source' : 'btn_undo'))}</button>
-            <button type="button" class="iow-btn-main" data-act="viewsent">${esc(t('btn_view_sent'))}</button>
+            <button type="button" class="iow-btn-main${sentDim}" data-act="viewsent">${esc(t('btn_view_sent'))}</button>
         </div>
         </div>`;
+}
+
+/** Saved on this device, the last result may be from another chat. */
+function isOtherRoom(run) {
+    return Boolean(run) && run.room !== currentRoomKey();
+}
+
+function styleOptions(s) {
+    return [{ value: '', label: t('style_none') }, ...s.stylePresets.map(p => ({ value: p.id, label: p.name || '—' }))];
+}
+
+/** Style row in the confirm panel: picking changes the setting; Redo uses it. */
+function styleBlock(run) {
+    const s = getSettings();
+    if (!s.stylePresets.length && !run.styleId) return '';
+    const changed = (s.stylePreset || '') !== (run.styleId || '');
+    const note = changed
+        ? `<div class="iow-desc iow-desc-accent iow-ellipsis">${esc(t('style_picked'))}</div>`
+        : `<div class="iow-desc iow-ellipsis">${esc(run.styleName ? t('style_used', { name: run.styleName }) : t('style_used_none'))}</div>`;
+    const opts = styleOptions(s).map(o => `<option value="${esc(o.value)}"${o.value === (s.stylePreset || '') ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+    return `<div class="iow-row iow-row-col">
+        <div class="iow-row iow-row-flat"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div></div><select class="iow-select" data-style aria-label="${esc(t('style'))}">${opts}</select></div>
+        ${note}
+    </div>`;
 }
 
 function inputText() {
@@ -335,7 +378,9 @@ function modeBlock(run) {
 
 /** Something was changed in the panel that only takes effect after Redo. */
 function redoPending(run) {
-    return Boolean(run?.pickedMode) || String(run?.instruction ?? '').trim() !== String(run?.usedInstruction ?? '').trim();
+    if (!run) return false;
+    const styleChanged = (getSettings().stylePreset || '') !== (run.styleId || '');
+    return Boolean(run.pickedMode) || styleChanged || String(run.instruction ?? '').trim() !== String(run.usedInstruction ?? '').trim();
 }
 
 function instructionBlock(run) {
@@ -367,6 +412,29 @@ function summaryRow(s) {
     </div>`;
 }
 
+/** Quick settings: the note for the persona in use, with a shortcut to edit it. */
+function personaNoteRow(s) {
+    const avatar = currentPersonaAvatar();
+    if (!avatar) return '';
+    let name = '';
+    try { name = SillyTavern.getContext().name1 || ''; } catch { /* ignore */ }
+    const has = Boolean(String(s.personaNotes?.[avatar]?.text || '').trim());
+    return `<div class="iow-row">
+        <div class="iow-row-text"><div class="iow-desc iow-ellipsis">${esc(t(has ? 'qs_pnote_have' : 'qs_pnote_none', { name }))}</div></div>
+        <div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="openPersonaNote">${esc(t('btn_edit_summary'))}</button></div>
+    </div>`;
+}
+
+/** Quick settings: pick the speaking style for the scene. */
+function styleRow(s) {
+    const empty = !s.stylePresets.length;
+    return `<div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div><div class="iow-desc">${esc(t(empty ? 'style_desc_empty' : 'style_desc'))}</div></div>
+        ${empty
+        ? `<div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="openStyleSettings">${esc(t('btn_make_style'))}</button></div>`
+        : select('stylePreset', styleOptions(s), s.stylePreset || '', t('style'))}
+    </div>`;
+}
+
 function renderFailed() {
     return `${header(t('failed_title'))}
         <div class="iow-body">
@@ -386,7 +454,7 @@ function renderSettings() {
     return `${header(t('panel_settings'), { back: hasBack, gear: false })}
     <div class="iow-body iow-settings">
         <div class="iow-row">
-            <div class="iow-row-text"><div class="iow-desc iow-ellipsis">${esc(data.lastRun ? data.lastRun.result : t('qs_last_none'))}</div></div>
+            <div class="iow-row-text"><div class="iow-desc iow-ellipsis">${esc(data.lastRun ? (isOtherRoom(data.lastRun) ? t('qs_last_other') + ' ' : '') + data.lastRun.result : t('qs_last_none'))}</div></div>
             <div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="showLast"${data.lastRun ? '' : ' disabled'}>${esc(t('qs_last'))}</button></div>
         </div>
         <div class="iow-cap">${esc(t('qs_cap_translation'))}</div>
@@ -398,6 +466,7 @@ function renderSettings() {
                 <div class="iow-desc">${esc(t('mode_set_desc'))}</div>
             </div>
             ${s.mode === 'auto' ? `<div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_auto_mode'))}</div><div class="iow-desc">${esc(t('set_auto_mode_desc'))}</div></div>${select('autoMode', [{ value: 'interpret', label: t('mode_interpret') }, { value: 'translate', label: t('mode_translate') }], s.autoMode, t('set_auto_mode'))}</div>` : ''}
+            ${styleRow(s)}
             <div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_profile'))}</div><div class="iow-desc">${esc(t('set_profile_desc'))}</div></div>${select('profileId', profileOptions(s), s.profileId, t('set_profile'))}</div>
             <div class="iow-row iow-row-col"><div class="iow-name">${esc(t('set_after'))}</div>
                 <div class="iow-seg" role="radiogroup">
@@ -410,6 +479,7 @@ function renderSettings() {
         <div class="iow-cap">${esc(t('qs_cap_refs'))}</div>
         <div class="iow-card">
             ${sw('usePersona', s.usePersona, 'set_persona', 'set_persona_desc')}
+            ${personaNoteRow(s)}
             ${sw('useCharSummary', s.useCharSummary, 'set_char', 'set_char_desc')}
             ${summaryRow(s)}
             ${sw('useLoreNotes', lorenotesOn, 'set_lorenotes', 'set_lorenotes_desc', { n: s.maxEntries })}
@@ -494,6 +564,10 @@ function onPanelClick(e) {
 
 function onPanelChange(e) {
     const el = e.target;
+    if (el.matches('select[data-style]')) {
+        actions?.pickStyle?.(el.value);
+        return;
+    }
     if (el.matches('select[data-set]')) {
         applySetting(el.dataset.set, el.value);
         render();

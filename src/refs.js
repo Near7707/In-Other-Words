@@ -1,4 +1,5 @@
-import { getSettings } from './settings.js';
+import { getSettings, activeStyle } from './settings.js';
+import { currentPersonaAvatar } from './store.js';
 
 const CARD_EXCERPT_CHARS = 1500;
 const ENTRY_CHARS = 900;
@@ -58,6 +59,16 @@ export function buildCardText(char) {
     if (char.personality) parts.push('Personality: ' + sub(char.personality).trim());
     if (char.scenario) parts.push('Scenario: ' + sub(char.scenario).trim());
     return parts.filter(Boolean).join('\n\n');
+}
+
+/** The note kept for the persona in use (sent even when the persona description is off). */
+export function getPersonaNote() {
+    const avatar = currentPersonaAvatar();
+    if (!avatar) return null;
+    const text = String(getSettings().personaNotes[avatar]?.text || '').trim();
+    if (!text) return null;
+    const ctx = SillyTavern.getContext();
+    return { avatar, name: ctx.name1 || 'User', text: sub(text) };
 }
 
 /** Character reference: saved summary, or the start of the card if none. */
@@ -209,5 +220,7 @@ export async function gatherReferences(source) {
         entries = entries.slice(0, s.maxEntries);
     }
 
-    return { group, persona, character, entries, recent };
+    const personaNote = getPersonaNote();
+    const style = activeStyle(s);
+    return { group, persona, character, entries, recent, personaNote, style: style && String(style.text || '').trim() ? style : null };
 }

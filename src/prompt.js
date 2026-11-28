@@ -41,6 +41,8 @@ function fixedInstructions(lang, mode) {
     ].join('\n');
 }
 
+const STANDING_RULE = 'The blocks below the character information hold the user\'s standing wishes for how their lines read: <extra_instructions> for all chats, <persona_notes> for the character they play now, <style_preset> for the current scene. Where they disagree, the later block wins, and <one_time_instruction> wins over all of them. <persona_notes> may also hold background about the user\'s character: use that only for understanding, like other reference material, and never add anything that is not in the source.';
+
 const INSTRUCTION_RULE = 'If <one_time_instruction> is given, it is the user\'s own request for this message only. Follow it, even where it changes the rules above. Never write the instruction itself into the output.';
 
 function block(tag, text, attrs = '') {
@@ -55,7 +57,8 @@ function attr(name, value) {
 
 /**
  * Build chat messages in a cache-friendly order:
- * fixed rules (per mode) → wording rules → persona → character → lorebook/notes → recent turns → source.
+ * fixed rules (per mode) → wording rules → persona → character → standing wishes (extra, persona note, style)
+ * → lorebook/notes → recent turns → source → one-time instruction.
  * @param {string} source
  * @param {Awaited<ReturnType<import('./refs.js').gatherReferences>>} refs
  */
@@ -70,7 +73,6 @@ export function buildMessages(source, refs, opts = {}) {
         fixedInstructions(lang, mode),
         INSTRUCTION_RULE,
         block('avoid_phrases', avoid.map(x => `- ${x}`).join('\n')),
-        block('extra_instructions', s.extraInstructions),
     ];
     if (refs.persona) {
         systemParts.push(block('user_character', refs.persona.text || '(no description)', attr('name', refs.persona.name)));
@@ -78,6 +80,14 @@ export function buildMessages(source, refs, opts = {}) {
     if (refs.character) {
         systemParts.push(block('other_character', refs.character.text, attr('name', refs.character.name)));
     }
+    // Standing wishes go last in the system part: switching the style preset then keeps
+    // everything above it (rules, characters) the same, so it stays cached.
+    const standing = [
+        block('extra_instructions', s.extraInstructions),
+        refs.personaNote ? block('persona_notes', refs.personaNote.text, attr('name', refs.personaNote.name)) : '',
+        refs.style ? block('style_preset', refs.style.text, attr('name', refs.style.name)) : '',
+    ].filter(Boolean);
+    if (standing.length) systemParts.push(STANDING_RULE, ...standing);
 
     const userParts = [];
     if (refs.entries.length) {

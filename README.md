@@ -18,6 +18,10 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
   - **lorebook entries and translation notes** whose keywords appear in your text or the recent turns (only the matching ones, up to a limit),
   - the **recent turns** of the chat, with status/info blocks removed.
 - **Keeps your voice.** It paraphrases where needed, keeps the emotional intensity as written, and never adds actions or feelings that are not in your text. It picks verbs that fit how an object or ability actually moves, based on your notes.
+- **Persona notes and speaking styles.**
+  - A **persona note** is kept for each persona and added for the one you are using: how this character speaks, how they address people, words they like.
+  - **Speaking styles** are named instructions (e.g. *Calm*, *Playful*) you switch between scenes from quick settings or the panel after translating.
+  - Order: extra instructions (all chats) → persona note → style. The later one wins.
 - **Translation notes.** Describe what a term is and how it is used (e.g. *a folding fan that is snapped open and flicked shut*), with keywords. When a keyword shows up, the note is used.
 - **Shows what it used.** After a translation, tap the button again to see what was used and roughly how many tokens were sent. From there: switch the mode for just this message, add a one-time instruction, **Redo**, **Undo** (back to your original), **Sent prompt**.
 - **Safe by default.**
@@ -43,7 +47,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 - **After translating** (green dot), tap to see what was used, try another mode, add an instruction, redo, or undo.
 - A small letter on the button shows a fixed mode: **T** = Translate, **I** = Interpret. No letter = Auto.
 - **Long-press** (or right-click on PC) for quick settings. You can also open them from the **wand menu → In Other Words**, even when the button is hidden. All settings are in the Extensions panel.
-- **Last result** at the top of quick settings opens the last translation again, even after it was sent. Redo and Use original work when the input box is empty. Only the last one is kept, for the current chat, until you reload.
+- **Last result** at the top of quick settings opens the last translation again, even after it was sent or after a reload. Redo and Use original work when the input box is empty, in the chat it came from. Only the last one is kept, on this device (not on the server). The sent prompt is kept until you reload.
 
 ## Settings
 
@@ -60,6 +64,8 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 | Character summary | Make, edit or remake the short version of the current character. |
 | Translation notes | Name, target-language term, what it is, how it is used, keywords. |
 | Phrases to avoid / extra instructions | Wording rules sent with every translation. |
+| Persona note | One note per persona, used for the persona you are using. Background facts in it are used only for understanding. |
+| Speaking styles | Add, edit or delete named styles, and pick the one in use (one for all chats). |
 | Button position | Floating (drag to move) or in the input bar (left). Phones and wide screens keep their own spot; reset moves back only the one you are using. |
 | Language | Interface language: Auto (SillyTavern) / English / 한국어. |
 
@@ -100,6 +106,10 @@ AGPL-3.0
   - **로어북·번역 노트**: 키워드가 내 글이나 최근 대화에 나온 것만, 정한 개수까지 넣어요.
   - **최근 대화**: 상태창·인포블록은 빼고 넣어요.
 - **내 말투를 살려요.** 필요하면 의역하되 감정 강도는 그대로 두고, 원문에 없는 행동이나 감정은 넣지 않아요. 노트를 보고 물건·능력이 실제로 움직이는 방식에 맞는 동사를 골라요.
+- **페르소나 메모와 말투 프리셋.**
+  - **페르소나 메모**: 페르소나마다 하나씩 두고, 지금 쓰는 페르소나의 메모가 들어가요. 말투·호칭·자주 쓰는 말을 적어요.
+  - **말투 프리셋**: 이름 붙인 말투(예: *차분하게*, *장난스럽게*)를 만들어 두고 빠른 설정이나 번역 후 확인창에서 장면마다 바꿔요.
+  - 순서: 추가 지시(모든 채팅) → 페르소나 메모 → 말투. 뒤쪽이 이겨요.
 - **번역 노트.** 용어가 무엇이고 어떻게 쓰는지 적어 두고 키워드를 달아 두면, 키워드가 나올 때 참고해요.
   - 예: *펼칠 때 탁 소리가 나고 휙 접어 휘두르는 부채*.
 - **무엇을 참고했는지 보여 줘요.** 번역이 끝나고 버튼을 다시 누르면 참고한 것과 대략의 토큰 수가 나와요. 거기서 이번 글만 방식을 바꾸거나 지시를 더해서 **다시 번역**하고, **되돌리기**(원문으로), **보낸 내용**을 누를 수 있어요.
@@ -128,7 +138,7 @@ AGPL-3.0
 - 통역은 바로 보내기로 설정해도 입력칸에 먼저 넣어요.
 - 버튼 위치는 폰과 넓은 화면(PC)이 따로 기억해요.
 - **길게 누르면**(PC는 오른쪽 클릭) 빠른 설정이 열려요. **마법봉 메뉴 → In Other Words**에서도 열 수 있어서, 버튼을 숨겨도 괜찮아요. 전체 설정은 확장 설정에 있어요.
-- 빠른 설정 맨 위 **지난 결과 보기**로 마지막 번역을 다시 열 수 있어요(보낸 뒤에도). 다시 번역·원문 넣기는 입력칸이 비어 있을 때 쓸 수 있어요. 마지막 하나만, 지금 채팅방에서, 새로고침 전까지 기억해요.
+- 빠른 설정 맨 위 **지난 결과 보기**로 마지막 번역을 다시 열 수 있어요(보낸 뒤에도, 새로고침한 뒤에도). 다시 번역·원문 넣기는 원래 채팅방에서, 입력칸이 비어 있을 때 쓸 수 있어요. 마지막 하나만 이 기기에 기억해요(서버에는 저장하지 않아요). 보낸 내용은 새로고침하기 전까지만 남아요.
 
 ### 참고
 

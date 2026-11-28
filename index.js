@@ -1,11 +1,12 @@
 import { t, setLanguage } from './src/i18n.js';
-import { getSettings, saveSettings, onSettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
+import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
 import { gatherReferences, getCurrentCharacter, buildCardText } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay } from './src/prompt.js';
 import { precheck, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
-import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
-import { toast, confirmPopup, textPopup } from './src/util.js';
+import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNoteBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
+import { toast, confirmPopup, textPopup, uid } from './src/util.js';
+import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loadLast } from './src/store.js';
 import { initWand, ensureWandItem } from './src/wand.js';
 import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
 
@@ -14,7 +15,9 @@ const LOG = '[In Other Words]';
 /** @type {'idle'|'busy'|'done'|'failed'} */
 let state = 'idle';
 let controller = null;
-let lastRun = null; // { source, body, result, refs, tokens, chatId, mode, how, instruction, instructionFromText }
+// { id, time, source, body, result, refs (slim), tokens, room, roomName, mode, how, instruction, usedInstruction,
+//   pickedMode, instructionFromText, styleId, styleName } — also kept on this device (store.js)
+let lastRun = null;
 let lastSent = null; // messages
 let lastError = '';
 let lastFailedSource = '';
@@ -26,12 +29,13 @@ function ctx() {
     return SillyTavern.getContext();
 }
 
-function currentChatId() {
-    try {
-        return ctx().getCurrentChatId?.() ?? ctx().chatId ?? null;
-    } catch {
-        return null;
-    }
+/** The last result belongs to another chat: it can be read, not reused. */
+function otherRoom(run = lastRun) {
+    return Boolean(run) && run.room !== currentRoomKey();
+}
+
+function keepLast() {
+    saveLast(lastRun);
 }
 
 function textarea() {
@@ -127,7 +131,7 @@ async function translate(opts = {}) {
     const how = asked === 'auto' ? 'auto' : opts.mode ? 'once' : 'fixed';
     warnDoubleTranslate();
 
-    const chatId = currentChatId();
+    const room = currentRoom();
     controller = new AbortController();
     const signal = controller.signal;
     closePanel();
@@ -146,7 +150,7 @@ async function translate(opts = {}) {
         const bad = validateResult(body, result, names);
         if (bad) throw new TranslateError(bad);
 
-        if (currentChatId() !== chatId) {
+        if (currentRoomKey() !== (room?.key ?? null)) {
             toast('warning', t('t_chat_changed'));
             setState('idle');
             return;
@@ -158,7 +162,13 @@ async function translate(opts = {}) {
         }
         writeInput(result);
         const tokens = await countTokens(messages);
-        lastRun = { source, body, result, refs, tokens, chatId, mode, how, instruction, usedInstruction: instruction, pickedMode: undefined, instructionFromText: Boolean(instruction) && instruction === written.trim() };
+        lastRun = {
+            id: uid(), time: Date.now(), source, body, result, refs: slimRefs(refs), tokens,
+            room: room?.key ?? null, roomName: room?.name ?? '', mode, how, instruction, usedInstruction: instruction,
+            pickedMode: undefined, instructionFromText: Boolean(instruction) && instruction === written.trim(),
+            styleId: refs.style?.id ?? '', styleName: refs.style?.name ?? '',
+        };
+        keepLast();
         lastError = '';
         // Interpret rebuilds the line, so it always waits in the input box for a look first.
         if (getSettings().afterTranslate === 'send' && mode !== 'interpret') {
@@ -173,7 +183,7 @@ async function translate(opts = {}) {
     } catch (e) {
         if (signal.aborted || e?.name === 'AbortError') {
             toast('info', t('t_cancelled'));
-            setState(lastRun && textarea()?.value === lastRun.result ? 'done' : 'idle');
+            setState(lastRun && !otherRoom() && textarea()?.value === lastRun.result ? 'done' : 'idle');
             return;
         }
         lastError = e instanceof TranslateError ? t(e.code, e.vars) : t('t_request_failed', { msg: String(e?.message || e).slice(0, 200) });
@@ -200,6 +210,7 @@ function redo(mode) {
 
 /** Opened again after sending: Redo and "Use original" would overwrite what is being typed now. */
 function blockedByInput() {
+    if (otherRoom()) return true; // the buttons are off there; this catches a stale tap
     if (!isPast(lastRun) || !(textarea()?.value ?? '').trim()) return false;
     toast('info', t('past_need_empty'));
     refreshPanel({ lastRun });
@@ -223,22 +234,34 @@ const actions = {
         if (!lastRun || !['auto', 'translate', 'interpret'].includes(d?.val)) return;
         const used = lastRun.how === 'auto' ? 'auto' : lastRun.mode;
         lastRun.pickedMode = d.val === used ? undefined : d.val;
+        keepLast();
         refreshPanel({ lastRun });
     },
     setInstruction: (value) => {
         if (!lastRun) return;
         lastRun.instruction = String(value ?? '');
         lastRun.instructionFromText = false;
+        keepLast();
+    },
+    pickStyle: (id) => {
+        // Changes the setting itself (one style for all chats); Redo then uses it.
+        const s = getSettings();
+        s.stylePreset = s.stylePresets.some(p => p.id === id) ? id : '';
+        saveSettings();
+        notifySettingsChanged('panel');
+        refreshPanel({ lastRun });
     },
     undo: () => {
-        if (!lastRun) return;
+        if (!lastRun || otherRoom()) return;
         writeInput(lastRun.source);
         lastRun = null;
+        keepLast();
         closePanel();
         setState('idle');
     },
     viewsent: () => {
-        if (!lastSent) return toast('info', t('t_no_last'));
+        // What was sent is kept in memory only (it holds the full persona and card).
+        if (!lastSent) return toast('info', t(lastRun ? 't_no_sent_here' : 't_no_last'));
         textPopup(t('view_sent_title'), messagesForDisplay(lastSent));
     },
     makeSummary: () => makeSummary(),
@@ -246,6 +269,15 @@ const actions = {
         closePanel();
         openExtSettings('summary');
     },
+    openPersonaNote: () => {
+        closePanel();
+        openExtSettings('personaNote');
+    },
+    openStyleSettings: () => {
+        closePanel();
+        openExtSettings('style');
+    },
+    hasSent: () => Boolean(lastSent),
     isSummaryBusy: () => summaryBusy,
     resetButton: () => resetFloatPosition(),
 };
@@ -305,12 +337,13 @@ function onChatChanged() {
     if (controller) {
         controller.abort();
     }
-    lastRun = null;
+    // The last result stays (it is shown as another chat's result there).
     lastError = '';
     closePanel();
     setState('idle');
     ensureButton();
     refreshSummaryBox();
+    refreshPersonaNoteBox();
 }
 
 function onUserInput(e) {
@@ -333,6 +366,8 @@ function init() {
     const s = getSettings();
     setLanguage(s.uiLanguage);
     reloadStyleWithVersion();
+    lastRun = loadLast();
+    loadPersonaModule().then(() => { refreshPersonaNoteBox(); if (isPanelOpen()) refreshPanel(); });
     const openQuickSettings = () => openPanel('settings', { lastRun, lastError });
     initButton({ tap: onButtonTap, hold: openQuickSettings });
     initWand(openQuickSettings);
@@ -351,6 +386,12 @@ function init() {
         if (state === 'done') setState('idle');
         closePanel();
     });
+    for (const name of [ev.PERSONA_CHANGED, ev.PERSONA_RENAMED, ev.PERSONA_DELETED]) {
+        on(name, () => {
+            refreshPersonaNoteBox();
+            if (isPanelOpen()) refreshPanel();
+        });
+    }
     on(ev.APP_READY, () => { ensureButton(); ensureWandItem(); renderExtSettings(); });
     // Connection profiles can be added, renamed or removed while we run.
     for (const name of [ev.CONNECTION_PROFILE_CREATED, ev.CONNECTION_PROFILE_DELETED, ev.CONNECTION_PROFILE_UPDATED]) {

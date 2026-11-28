@@ -429,3 +429,7 @@
 /* last result: original and result lines, opened again after sending */
 #iow_panel .iow-past-text { font-size: 13px; color: var(--iow-text); line-height: 1.4; word-break: break-word; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 #iow_panel button.iow-btn-main:disabled { opacity: 0.5; cursor: default; }
+
+/* v0.2.5 */
+#iow_panel .iow-row.iow-row-flat { padding: 0; border-bottom: none; }
+#iow_panel button.iow-btn-main.iow-dim { opacity: 0.5; }

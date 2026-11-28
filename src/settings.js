@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.2.4';
+export const VERSION = '0.2.5';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -70,6 +70,9 @@ export const defaults = Object.freeze({
     uiLanguage: 'auto', // 'auto' | 'en' | 'ko'
     charSummaries: {}, // avatar file -> { text, updated }
     notes: [], // { id, name, term, what, how, keywords }
+    personaNotes: {}, // persona avatar file -> { text, updated }
+    stylePresets: [], // { id, name, text }
+    stylePreset: '', // id of the chosen preset, '' = none (one for all chats)
 });
 
 export function getSettings() {
@@ -85,6 +88,10 @@ export function getSettings() {
     }
     if (!s.charSummaries || typeof s.charSummaries !== 'object') s.charSummaries = {};
     if (!Array.isArray(s.notes)) s.notes = [];
+    if (!s.personaNotes || typeof s.personaNotes !== 'object' || Array.isArray(s.personaNotes)) s.personaNotes = {};
+    if (!Array.isArray(s.stylePresets)) s.stylePresets = [];
+    s.stylePresets = s.stylePresets.filter(p => p && typeof p.id === 'string');
+    if (typeof s.stylePreset !== 'string' || (s.stylePreset && !s.stylePresets.some(p => p.id === s.stylePreset))) s.stylePreset = '';
     if (s.buttonPlace !== 'bar') s.buttonPlace = 'float';
     s.floatPos = migrateFloatPos(s.floatPos);
     if (!MODES.includes(s.mode)) s.mode = 'auto';
@@ -129,6 +136,11 @@ export function getProfiles() {
     } catch {
         return null;
     }
+}
+
+/** The chosen speaking-style preset, or null. */
+export function activeStyle(s = getSettings()) {
+    return s.stylePresets.find(p => p.id === s.stylePreset) || null;
 }
 
 let listeners = [];
