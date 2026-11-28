@@ -102,7 +102,7 @@ export function renderButton(state) {
  */
 export function placeFloat() {
     const btn = document.getElementById('iow_button');
-    if (!btn || !btn.classList.contains('iow-float')) return;
+    if (!btn || !btn.classList.contains('iow-float') || btn.classList.contains('iow-away')) return;
     const area = visibleArea();
     const bottom = Math.min(area.top + area.height, inputTopFixed() ?? Infinity);
     const saved = getSettings().floatPos;
@@ -133,9 +133,36 @@ export function resetFloatPosition() {
     placeFloat();
 }
 
+/**
+ * True while the user types in some other text box (editing a message, another extension's window...).
+ * The button only works on the main input, and on iPhone it would chase the scrolling page over the text.
+ */
+function typingElsewhere() {
+    const el = document.activeElement;
+    if (!el || el === document.body) return false;
+    if (el.id === 'send_textarea' || el.closest?.('#iow_panel')) return false;
+    if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+    if (el.tagName !== 'INPUT') return false;
+    return !/^(checkbox|radio|range|button|submit|reset|color|file|image|hidden)$/i.test(el.type || 'text');
+}
+
+function updateAway() {
+    const btn = document.getElementById('iow_button');
+    if (!btn || !btn.classList.contains('iow-float')) return;
+    const away = typingElsewhere();
+    btn.classList.toggle('iow-away', away);
+    if (!away) placeFloat();
+}
+
+// focusout fires before the next box gets focus, so look again a moment later.
+const onFocusOut = () => setTimeout(updateAway, 0);
+
 function startFloatListeners() {
     if (listening) return;
     listening = true;
+    document.addEventListener('focusin', updateAway);
+    document.addEventListener('focusout', onFocusOut);
+    updateAway();
     window.addEventListener('resize', placeFloat);
     window.visualViewport?.addEventListener('resize', placeFloat);
     window.visualViewport?.addEventListener('scroll', placeFloat);
@@ -149,6 +176,8 @@ function startFloatListeners() {
 function stopFloatListeners() {
     if (!listening) return;
     listening = false;
+    document.removeEventListener('focusin', updateAway);
+    document.removeEventListener('focusout', onFocusOut);
     window.removeEventListener('resize', placeFloat);
     window.visualViewport?.removeEventListener('resize', placeFloat);
     window.visualViewport?.removeEventListener('scroll', placeFloat);
