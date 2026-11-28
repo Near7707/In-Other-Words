@@ -1,0 +1,102 @@
+export const EXT_KEY = 'inOtherWords';
+export const VERSION = '0.1.0';
+const SETTINGS_FORMAT = 1;
+
+export const TARGET_LANGUAGES = [
+    'English',
+    'Japanese',
+    'Chinese (Simplified)',
+    'Chinese (Traditional)',
+    'Spanish',
+    'French',
+    'German',
+    'Portuguese',
+    'Italian',
+    'Russian',
+    'Korean',
+];
+
+// Languages written mostly in Latin letters: used to tell "already in the target language".
+export const LATIN_TARGETS = new Set(['English', 'Spanish', 'French', 'German', 'Portuguese', 'Italian']);
+
+const DEFAULT_AVOID = [
+    'a testament to',
+    'barely above a whisper',
+    'can\'t help but',
+    'sends shivers down',
+    'a mix of',
+].join('\n');
+
+export const defaults = Object.freeze({
+    format: SETTINGS_FORMAT,
+    showButton: true,
+    targetLanguage: 'English',
+    customTarget: '',
+    profileId: '',
+    afterTranslate: 'input', // 'input' | 'send'
+    usePersona: true,
+    useCharSummary: true,
+    useLorebook: true,
+    useNotes: true,
+    recentTurns: 3,
+    maxEntries: 3,
+    maxTokens: 1500,
+    avoidPhrases: DEFAULT_AVOID,
+    extraInstructions: '',
+    uiLanguage: 'auto', // 'auto' | 'en' | 'ko'
+    charSummaries: {}, // avatar file -> { text, updated }
+    notes: [], // { id, name, term, what, how, keywords }
+});
+
+export function getSettings() {
+    const all = SillyTavern.getContext().extensionSettings;
+    if (!all[EXT_KEY] || typeof all[EXT_KEY] !== 'object') {
+        all[EXT_KEY] = structuredClone(defaults);
+    }
+    const s = all[EXT_KEY];
+    for (const [k, v] of Object.entries(defaults)) {
+        if (!(k in s)) s[k] = structuredClone(v);
+    }
+    if (!s.charSummaries || typeof s.charSummaries !== 'object') s.charSummaries = {};
+    if (!Array.isArray(s.notes)) s.notes = [];
+    s.recentTurns = clampInt(s.recentTurns, 0, 10, defaults.recentTurns);
+    s.maxEntries = clampInt(s.maxEntries, 0, 10, defaults.maxEntries);
+    s.maxTokens = clampInt(s.maxTokens, 100, 8000, defaults.maxTokens);
+    s.format = SETTINGS_FORMAT;
+    return s;
+}
+
+export function saveSettings() {
+    SillyTavern.getContext().saveSettingsDebounced();
+}
+
+export function clampInt(v, min, max, fallback) {
+    const n = Number.parseInt(v, 10);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+}
+
+export function targetLanguageName(s = getSettings()) {
+    if (s.targetLanguage === '__custom') return (s.customTarget || '').trim() || 'English';
+    return s.targetLanguage || 'English';
+}
+
+/** Supported connection profiles, or null if the Connection Manager is unavailable. */
+export function getProfiles() {
+    const ctx = SillyTavern.getContext();
+    try {
+        return ctx.ConnectionManagerRequestService.getSupportedProfiles();
+    } catch {
+        return null;
+    }
+}
+
+let listeners = [];
+export function onSettingsChanged(fn) {
+    listeners.push(fn);
+}
+export function notifySettingsChanged(source) {
+    for (const fn of listeners) {
+        try { fn(source); } catch (e) { console.error('[In Other Words]', e); }
+    }
+}

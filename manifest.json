@@ -1,0 +1,12 @@
+{
+    "display_name": "In Other Words",
+    "loading_order": 12,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Near7707",
+    "version": "0.1.0",
+    "homePage": "https://github.com/Near7707/In-Other-Words",
+    "auto_update": true
+}

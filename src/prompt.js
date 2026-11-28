@@ -1,0 +1,100 @@
+import { getSettings, targetLanguageName } from './settings.js';
+
+function fixedInstructions(lang) {
+    return [
+        `You turn one roleplay message that the user wrote for their own character into natural ${lang}.`,
+        `You are not a translation engine. Write what this person, in this scene, would actually say and do if they were a native ${lang} speaker.`,
+        '',
+        'Rules:',
+        '1. Keep the meaning, intent and emotional intensity exactly as written. Do not soften it, do not make it more dramatic.',
+        '2. Paraphrase freely wherever word-for-word wording would sound unnatural. Idioms become natural idioms.',
+        '3. Never add actions, results, feelings, sounds, descriptions or dialogue that are not in the source. If something is unclear, choose the narrower reading.',
+        '4. Reference material is only for understanding: who is who, how they relate, and what objects, abilities and names are and how they physically work. Do not copy details from it into the output.',
+        '5. When an object or ability is involved, think about how it actually moves and choose the verb that fits that motion.',
+        '6. Keep the speaker\'s own voice and register. Rough, casual or clumsy speech stays that way; do not polish it into literary prose.',
+        '7. Avoid stock AI phrasing and the phrases listed under <avoid_phrases>. If the same expression repeats in the source, vary it only when the meaning is truly the same.',
+        '8. Match the point of view (first/third person) and tense of the user\'s earlier messages in <recent_conversation>.',
+        '9. Keep paragraph breaks, quotation mark style, asterisks and other markup exactly as in the source.',
+        '10. Use the spellings of names and terms given in the reference material.',
+        '11. Parts already written in the target language stay as they are.',
+        `12. Output only the ${lang} text. No notes, no explanations, no surrounding quotes, no labels. Do not continue the conversation.`,
+    ].join('\n');
+}
+
+function block(tag, text, attrs = '') {
+    const body = String(text ?? '').trim();
+    if (!body) return '';
+    return `<${tag}${attrs ? ' ' + attrs : ''}>\n${body}\n</${tag}>`;
+}
+
+function attr(name, value) {
+    return `${name}="${String(value ?? '').replace(/"/g, '\'')}"`;
+}
+
+/**
+ * Build chat messages in a cache-friendly order:
+ * fixed rules → wording rules → persona → character → lorebook/notes → recent turns → source.
+ * @param {string} source
+ * @param {Awaited<ReturnType<import('./refs.js').gatherReferences>>} refs
+ */
+export function buildMessages(source, refs) {
+    const s = getSettings();
+    const lang = targetLanguageName(s);
+
+    const avoid = String(s.avoidPhrases || '').split('\n').map(x => x.trim()).filter(Boolean);
+    const systemParts = [
+        fixedInstructions(lang),
+        block('avoid_phrases', avoid.map(x => `- ${x}`).join('\n')),
+        block('extra_instructions', s.extraInstructions),
+    ];
+    if (refs.persona) {
+        systemParts.push(block('user_character', refs.persona.text || '(no description)', attr('name', refs.persona.name)));
+    }
+    if (refs.character) {
+        systemParts.push(block('other_character', refs.character.text, attr('name', refs.character.name)));
+    }
+
+    const userParts = [];
+    if (refs.entries.length) {
+        const body = refs.entries.map(e => block('entry', e.text, attr('title', e.title))).join('\n');
+        userParts.push(block('reference_notes', body));
+    }
+    if (refs.recent.length) {
+        const body = refs.recent.map(r => `${r.name}${r.isUser ? ' (user)' : ''}: ${r.text}`).join('\n\n');
+        userParts.push(block('recent_conversation', body));
+    }
+    userParts.push(`<source>\n${source}\n</source>`);
+    userParts.push(`Rewrite the text inside <source> as natural ${lang}. Output only the result.`);
+
+    return [
+        { role: 'system', content: systemParts.filter(Boolean).join('\n\n') },
+        { role: 'user', content: userParts.filter(Boolean).join('\n\n') },
+    ];
+}
+
+export function buildSummaryMessages(name, cardText) {
+    return [
+        {
+            role: 'system',
+            content: [
+                'You write compact reference sheets that help a translator render roleplay lines correctly.',
+                'From the character card, write in English, at most about 200 words:',
+                '- name, and how others address them',
+                '- how they speak (register, habits)',
+                '- key relationships',
+                '- important objects, abilities, places and terms: what each is and how it physically works or is used',
+                'Plain lines, no story, no opinions, nothing that is not in the card.',
+            ].join('\n'),
+        },
+        { role: 'user', content: `<card name="${String(name).replace(/"/g, '\'')}">\n${cardText}\n</card>` },
+    ];
+}
+
+/** Flatten messages to plain text for text-completion profiles (no instruct template is mixed in). */
+export function messagesToText(messages) {
+    return messages.map(m => m.content).join('\n\n') + '\n\n';
+}
+
+export function messagesForDisplay(messages) {
+    return messages.map(m => `### ${m.role}\n${m.content}`).join('\n\n');
+}
