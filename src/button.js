@@ -1,6 +1,6 @@
 import { t } from './i18n.js';
 import { getSettings, saveSettings } from './settings.js';
-import { visibleArea, inputTopFixed, rectToFixed } from './util.js';
+import { visibleArea, inputTopFixed, rectToFixed, hasOpenChat } from './util.js';
 
 // Quotation-mark icon (filled marks read better at small sizes).
 const ICON_QUOTE = '<svg viewBox="4 5 16 14" fill="currentColor" aria-hidden="true"><path d="M10 7.5C7.2 8.3 5.5 10.6 5.5 13.6V17h4.6v-4.6H7.9c.1-1.6 1-2.7 2.6-3.2L10 7.5zm8.5 0c-2.8.8-4.5 3.1-4.5 6.1V17h4.6v-4.6h-2.2c.1-1.6 1-2.7 2.6-3.2l-.5-1.7z"></path></svg>';
@@ -29,7 +29,8 @@ function floatMode() {
 export function ensureButton(state) {
     const s = getSettings();
     let btn = document.getElementById('iow_button');
-    if (!s.showButton) {
+    // Hidden when turned off, and on the start screen where no chat is open.
+    if (!s.showButton || !hasOpenChat()) {
         btn?.remove();
         stopFloatListeners();
         return null;

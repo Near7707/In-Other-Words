@@ -193,3 +193,31 @@ export function inputTopFixed() {
     if (!r || !r.height) return null;
     return r.top + rectToFixed().y;
 }
+
+let insetProbe = null;
+/** iPhone home-bar space at the bottom of the screen (0 elsewhere). */
+export function safeBottom() {
+    try {
+        if (!insetProbe || !insetProbe.isConnected) {
+            insetProbe = document.createElement('div');
+            insetProbe.setAttribute('aria-hidden', 'true');
+            insetProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom, 0px);';
+            document.body.appendChild(insetProbe);
+        }
+        return parseFloat(getComputedStyle(insetProbe).paddingBottom) || 0;
+    } catch {
+        return 0;
+    }
+}
+
+/** Is a chat (character or group) open right now? */
+export function hasOpenChat() {
+    try {
+        const ctx = SillyTavern.getContext();
+        if (ctx.groupId) return true;
+        if (ctx.getCurrentChatId?.()) return true;
+        return ctx.characterId !== undefined && ctx.characterId !== null && ctx.characterId !== '';
+    } catch {
+        return true;
+    }
+}

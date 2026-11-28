@@ -1,6 +1,6 @@
 import { t, setLanguage } from './i18n.js';
 import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt } from './settings.js';
-import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast } from './util.js';
+import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom } from './util.js';
 import { getCurrentCharacter, isGroupChat } from './refs.js';
 
 const ICON_GEAR = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>';
@@ -33,6 +33,8 @@ export function openPanel(which, payload) {
         panel.addEventListener('change', onPanelChange);
         panel.addEventListener('input', onPanelInput);
         document.body.appendChild(panel);
+        document.addEventListener('pointerdown', onOutsideDown, true);
+        document.addEventListener('click', onOutsideClick, true);
         window.addEventListener('resize', placePanel);
         window.visualViewport?.addEventListener('resize', placePanel);
         window.visualViewport?.addEventListener('scroll', placePanel);
@@ -52,11 +54,50 @@ export function closePanel() {
     if (!panel) return;
     panel.remove();
     panel = null;
+    document.removeEventListener('pointerdown', onOutsideDown, true);
+    // the click listener stays until it has eaten the click that closed us (it removes itself)
+    if (!swallowClick) document.removeEventListener('click', onOutsideClick, true);
     window.removeEventListener('resize', placePanel);
     window.visualViewport?.removeEventListener('resize', placePanel);
     window.visualViewport?.removeEventListener('scroll', placePanel);
     resizeObs?.disconnect();
     resizeObs = null;
+}
+
+// ---------- tap outside closes ----------
+
+let swallowClick = false;
+let swallowTimer = null;
+
+/** Things that are not "outside": our panel and button, SillyTavern popups, menus and notices. */
+function isInside(target) {
+    if (!(target instanceof Element)) return true;
+    if (panel?.contains(target)) return true;
+    return Boolean(target.closest('#iow_button, dialog, .popup, #toast-container, .toast, #extensionsMenu, #iow_probe'));
+}
+
+function onOutsideDown(e) {
+    if (!panel || isInside(e.target)) return;
+    // Only close. The tap must not also press what is under it (send button, swipe arrows...).
+    swallowClick = true;
+    clearTimeout(swallowTimer);
+    swallowTimer = setTimeout(stopSwallow, 700);
+    closePanel();
+}
+
+function onOutsideClick(e) {
+    if (!swallowClick) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation?.();
+    stopSwallow();
+}
+
+function stopSwallow() {
+    swallowClick = false;
+    clearTimeout(swallowTimer);
+    swallowTimer = null;
+    if (!panel) document.removeEventListener('click', onOutsideClick, true);
 }
 
 export function refreshPanel(payload) {
@@ -89,13 +130,16 @@ function placePanel() {
     const width = Math.min(440, Math.max(260, baseWidth - 20), area.width - 12);
     let left = baseLeft + (baseWidth - width) / 2;
     left = Math.max(area.left + 6, Math.min(left, area.left + area.width - width - 6));
-    const bottomEdge = Math.min(area.top + area.height, inputTopFixed() ?? Infinity) - 8;
     const topEdge = topLimit(area, d) + 8;
-    const maxH = Math.max(160, bottomEdge - topEdge);
     // natural height of the content
     const head = panel.querySelector('.iow-head');
     const body = panel.querySelector('.iow-body');
     const natural = (head?.offsetHeight || 0) + (body?.scrollHeight || 0) + 2;
+    // Short panels sit above the input box; long ones may cover it, down to the bottom of what you can see.
+    const aboveInput = Math.min(area.top + area.height, inputTopFixed() ?? Infinity) - 8;
+    const screenBottom = area.top + area.height - safeBottom() - 8;
+    const bottomEdge = natural > 40 && natural <= aboveInput - topEdge ? aboveInput : Math.max(aboveInput, screenBottom);
+    const maxH = Math.max(160, bottomEdge - topEdge);
     const height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
     let top = bottomEdge - height;
     if (top < area.top + 6) top = area.top + 6;
