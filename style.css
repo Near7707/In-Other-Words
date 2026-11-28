@@ -183,6 +183,29 @@
     touch-action: manipulation;
 }
 #iow_panel button.iow-btn-main:hover { border-color: var(--iow-accent-border) !important; }
+#iow_panel button.iow-btn-sub {
+    flex: none;
+    height: 34px !important;
+    min-width: 0;
+    max-width: 50%;
+    border-radius: 9px !important;
+    border: 1px solid var(--iow-border) !important;
+    background: var(--iow-btn) !important;
+    color: var(--iow-text) !important;
+    -webkit-text-fill-color: var(--iow-text);
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    font-family: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 12px !important;
+    margin: 0 !important;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+#iow_panel button.iow-btn-sub:hover { border-color: var(--iow-accent-border) !important; }
+#iow_panel button.iow-btn-sub:disabled { opacity: 0.55; cursor: default; }
 
 /* rows */
 #iow_panel .iow-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--iow-line); }
@@ -330,7 +353,10 @@
 .iow-ext .iow-note-form { padding: 4px 6px 8px; border-bottom: 1px solid var(--SmartThemeBorderColor, #444); }
 
 /* sent-prompt popup */
-.iow-popup h3 { margin: 0 0 8px; }
+.iow-popup h3 { margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iow-popup-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.iow-popup .iow-copy-btn { flex: none; white-space: nowrap; margin: 0; }
+.iow-pre { -webkit-user-select: text; user-select: text; }
 .iow-pre { white-space: pre-wrap; word-break: break-word; text-align: left; font-size: 0.85em; max-height: 70vh; overflow: auto; margin: 0; }
 
 /* Some user themes repaint every <select> white; keep ours readable (size stays SillyTavern's). */

@@ -187,6 +187,7 @@ const actions = {
         textPopup(t('view_sent_title'), messagesForDisplay(lastSent));
     },
     makeSummary: () => makeSummary(),
+    isSummaryBusy: () => summaryBusy,
     resetButton: () => resetFloatPosition(),
 };
 
@@ -203,6 +204,7 @@ async function makeSummary() {
     const card = buildCardText(char);
     if (!card) return toast('info', t('summary_none_char'));
     summaryBusy = true;
+    refreshPanel();
     toast('info', t('summary_making'));
     try {
         const messages = buildSummaryMessages(char.name, card);
@@ -220,6 +222,7 @@ async function makeSummary() {
         toast('error', msg);
     } finally {
         summaryBusy = false;
+        refreshPanel();
     }
 }
 

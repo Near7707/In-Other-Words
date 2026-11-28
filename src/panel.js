@@ -1,6 +1,7 @@
 import { t, setLanguage } from './i18n.js';
 import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt } from './settings.js';
 import { esc, isDarkTheme } from './util.js';
+import { getCurrentCharacter, isGroupChat } from './refs.js';
 
 const ICON_GEAR = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>';
 const ICON_CLOSE = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
@@ -154,6 +155,24 @@ function renderRefs() {
         </div>`;
 }
 
+function summaryRow(s) {
+    let char = null;
+    try {
+        if (isGroupChat()) return '';
+        char = getCurrentCharacter();
+    } catch {
+        return '';
+    }
+    if (!char?.avatar) return '';
+    const has = Boolean(s.charSummaries?.[char.avatar]?.text?.trim());
+    const busy = Boolean(actions?.isSummaryBusy?.());
+    const label = busy ? t('summary_making') : t(has ? 'btn_remake_summary' : 'btn_make_summary');
+    return `<div class="iow-row">
+        <div class="iow-row-text"><div class="iow-desc iow-ellipsis">${esc(t(has ? 'qs_summary_have' : 'qs_summary_none', { name: char.name }))}</div></div>
+        <button type="button" class="iow-btn-sub" data-act="makeSummary"${busy ? ' disabled' : ''}>${esc(label)}</button>
+    </div>`;
+}
+
 function renderFailed() {
     return `${header(t('failed_title'))}
         <div class="iow-body">
@@ -188,6 +207,7 @@ function renderSettings() {
         <div class="iow-card">
             ${sw('usePersona', s.usePersona, 'set_persona', 'set_persona_desc')}
             ${sw('useCharSummary', s.useCharSummary, 'set_char', 'set_char_desc')}
+            ${summaryRow(s)}
             ${sw('useLoreNotes', lorenotesOn, 'set_lorenotes', 'set_lorenotes_desc', { n: s.maxEntries })}
             <div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('set_recent'))}</div><div class="iow-desc">${esc(t('set_recent_desc'))}</div></div>
                 <div class="iow-stepper">

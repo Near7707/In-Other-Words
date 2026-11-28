@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 export function esc(text) {
     return String(text ?? '')
         .replace(/&/g, '&amp;')
@@ -30,9 +32,69 @@ export async function confirmPopup(text) {
     return window.confirm(text);
 }
 
+let popupText = '';
+let copyBound = false;
+
+function selectPre(pre) {
+    try {
+        const range = document.createRange();
+        range.selectNodeContents(pre);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+    } catch { /* ignore */ }
+}
+
+/** Copy text. Works on plain http pages too, where the clipboard API is blocked. */
+async function copyText(text, holder) {
+    try {
+        if (window.isSecureContext && navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch { /* try the old way */ }
+    try {
+        // Inside the popup: a modal dialog blocks focus on anything outside it.
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;';
+        (holder || document.body).appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+    } catch {
+        return false;
+    }
+}
+
+function bindCopy() {
+    if (copyBound) return;
+    copyBound = true;
+    document.addEventListener('click', async e => {
+        const btn = e.target?.closest?.('.iow-copy-btn');
+        if (!btn) return;
+        e.preventDefault();
+        const box = btn.closest('.iow-popup');
+        const ok = await copyText(popupText, box);
+        if (ok) {
+            toast('success', t('t_copied'));
+        } else {
+            const pre = box?.querySelector('.iow-pre');
+            if (pre) selectPre(pre);
+            toast('info', t('t_copy_manual'));
+        }
+    }, true);
+}
+
 export async function textPopup(title, text) {
     const ctx = SillyTavern.getContext();
-    const html = `<div class="iow-popup"><h3>${esc(title)}</h3><pre class="iow-pre">${esc(text)}</pre></div>`;
+    popupText = String(text ?? '');
+    bindCopy();
+    const html = `<div class="iow-popup"><div class="iow-popup-head"><h3>${esc(title)}</h3><div class="menu_button iow-copy-btn" role="button" tabindex="0">${esc(t('btn_copy'))}</div></div><pre class="iow-pre">${esc(text)}</pre></div>`;
     try {
         if (ctx.callGenericPopup && ctx.POPUP_TYPE) {
             await ctx.callGenericPopup(html, ctx.POPUP_TYPE.TEXT, '', { wide: true, large: true, allowVerticalScrolling: true });
