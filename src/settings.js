@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.3.2';
+export const VERSION = '0.3.3';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -51,7 +51,7 @@ export const defaults = Object.freeze({
     format: SETTINGS_FORMAT,
     showButton: true,
     buttonPlace: 'float', // 'float' | 'bar'
-    floatPos: null, // { v: 2, narrow: {x,y}|null, wide: {x,y}|null } centre as a share of the visible screen
+    floatPos: null, // { v: 2, narrow: {x,y,barB?}|null, wide: {x,y,barB?}|null } centre as a share of the visible screen
     targetLanguage: 'English',
     customTarget: '',
     profileId: '',

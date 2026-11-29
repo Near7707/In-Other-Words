@@ -1,6 +1,6 @@
 import { t } from './i18n.js';
 import { getSettings, saveSettings } from './settings.js';
-import { visibleArea, inputTopFixed, rectToFixed, hasOpenChat } from './util.js';
+import { visibleArea, inputTopFixed, inputBottomFixed, rectToFixed, hasOpenChat } from './util.js';
 
 // Quotation-mark icon (filled marks read better at small sizes).
 const ICON_QUOTE = '<svg viewBox="4 5 16 14" fill="currentColor" aria-hidden="true"><path d="M10 7.5C7.2 8.3 5.5 10.6 5.5 13.6V17h4.6v-4.6H7.9c.1-1.6 1-2.7 2.6-3.2L10 7.5zm8.5 0c-2.8.8-4.5 3.1-4.5 6.1V17h4.6v-4.6h-2.2c.1-1.6 1-2.7 2.6-3.2l-.5-1.7z"></path></svg>';
@@ -107,14 +107,24 @@ export function placeFloat() {
     const bottom = Math.min(area.top + area.height, inputTopFixed() ?? Infinity);
     const saved = getSettings().floatPos;
     const pos = saved?.v === POS_FORMAT ? saved[screenKind()] : null;
-    const inputTop = inputTopFixed();
+    const inputBottom = inputBottomFixed();
+    // 0.3.3: a bar spot was kept from the top edge of the input area (moves when other rows appear there).
+    // Turn it once into a distance from the bottom edge.
+    if (pos && Number.isFinite(pos.bar) && !Number.isFinite(pos.barB) && inputBottom != null) {
+        const inputTop = inputTopFixed();
+        if (inputTop != null) {
+            pos.barB = Math.max(0, inputBottom - inputTop - pos.bar);
+            delete pos.bar;
+            saveSettings();
+        }
+    }
     // Dropped onto the input bar by the user: stay on it (it moves with the keyboard), only kept on screen.
-    const onBar = pos && Number.isFinite(pos.bar) && Number.isFinite(pos.x) && inputTop != null;
+    const onBar = pos && Number.isFinite(pos.barB) && Number.isFinite(pos.x) && inputBottom != null;
     let cx;
     let cy;
     if (onBar) {
         cx = area.left + pos.x * area.width;
-        cy = inputTop + pos.bar;
+        cy = inputBottom - pos.barB;
     } else if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
         cx = area.left + pos.x * area.width;
         cy = area.top + pos.y * area.height;
@@ -222,8 +232,9 @@ function bind(btn) {
                 };
                 // Centre dropped inside the input area: remember it as a spot on the bar.
                 const inputTop = inputTopFixed();
+                const inputBottom = inputBottomFixed();
                 const cy = top + FLOAT_SIZE / 2;
-                if (inputTop != null && cy > inputTop) spot.bar = cy - inputTop;
+                if (inputTop != null && inputBottom != null && cy > inputTop) spot.barB = Math.max(0, inputBottom - cy);
                 s.floatPos[screenKind()] = spot;
                 saveSettings();
             }
