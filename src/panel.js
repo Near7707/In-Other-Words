@@ -39,6 +39,7 @@ export function openPanel(which, payload) {
         panel.addEventListener('change', onPanelChange);
         panel.addEventListener('input', onPanelInput);
         panel.addEventListener('keydown', onPanelKey);
+        panel.addEventListener('pointerdown', onPanelPress, true);
         panel.addEventListener('focusin', onPanelFocus);
         panel.addEventListener('focusout', onPanelBlur);
         document.body.appendChild(panel);
@@ -206,27 +207,64 @@ function keyboardUp() {
     const vv = window.visualViewport;
     return Boolean(vv && fullH && vv.height < fullH - 80);
 }
+/** Room a phone keyboard will need, given before it is up (Safari decides where to scroll as the box gets focus). */
+function guessKeyboard() {
+    return Math.round(Math.max(260, (fullH || window.innerHeight) * 0.45));
+}
+/** Extra room at the end of the body. Only grows while you type, so the scroll never snaps back mid-way. */
+function giveRoom(body, room) {
+    const now = Number.parseFloat(body.style.paddingBottom) || 0;
+    const want = Math.round(basePad + room);
+    if (want > now) body.style.setProperty('padding-bottom', `${want}px`);
+}
 function keepFieldInView() {
     const el = document.activeElement;
     const body = panel?.querySelector('.iow-body');
     if (!body) return;
     if (!(el instanceof HTMLElement) || !body.contains(el) || !el.matches('input, textarea')) return;
+    const vv = window.visualViewport;
+    if (keyboardUp()) giveRoom(body, fullH - vv.height);
+    // 0.3.5: if Safari already slid the whole page up to show the box, leave it there; scrolling the inside
+    // as well moved the box twice and pushed the panel's top off the screen.
+    if (vv && vv.offsetTop > 2) return;
     const pr = panel.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    let seen; // how much of the panel, from its top, you can see
-    if (keyboardUp()) {
-        const vv = window.visualViewport;
-        body.style.setProperty('padding-bottom', `${Math.round(basePad + (fullH - vv.height))}px`);
-        seen = vv.height - restTop - (isWideScreen() ? 16 : 56);
-    } else {
-        seen = body.getBoundingClientRect().bottom - pr.top - 4;
-    }
+    const seen = keyboardUp()
+        ? vv.height - restTop - (isWideScreen() ? 16 : 56) // how much of the panel, from its top, you can see
+        : body.getBoundingClientRect().bottom - pr.top - 4;
     const boxBottom = r.bottom - pr.top + 8;
     const boxTop = r.top - pr.top;
     const bodyTop = body.getBoundingClientRect().top - pr.top;
     let d = boxBottom > seen ? boxBottom - seen : 0;
     if (boxTop - d < bodyTop + 4) d = boxTop - bodyTop - 4; // a box taller than the room: show its top
     if (d >= 1) body.scrollTop += d;
+}
+
+/**
+ * 0.3.5: a box near the end of the panel had no room to scroll up, so Safari slid the whole page up
+ * to show it (panel top cut off). Room for the keyboard is given at the touch, before the box gets focus,
+ * so Safari can scroll the panel's inside instead.
+ */
+function onPanelPress(e) {
+    if (isWideScreen() || !(e.target instanceof HTMLElement) || !e.target.matches('input, textarea')) return;
+    const body = panel?.querySelector('.iow-body');
+    if (!body || !body.contains(e.target)) return;
+    startTyping();
+    giveRoom(body, guessKeyboard());
+    // A drag that only scrolls the panel never gives the box focus: undo the room then.
+    setTimeout(() => {
+        if (panel && !(panel.contains(document.activeElement) && isFieldOrPicker(document.activeElement))) onPanelBlur();
+    }, 800);
+}
+
+function startTyping() {
+    clearTimeout(thawTimer);
+    if (frozen) return;
+    if (!keyboardUp()) rememberFullHeight();
+    restTop = Number.parseFloat(panel.style.top) || panel.getBoundingClientRect().top;
+    const body = panel.querySelector('.iow-body');
+    if (body) { body.style.removeProperty('padding-bottom'); basePad = Number.parseFloat(getComputedStyle(body).paddingBottom) || 0; }
+    frozen = true;
 }
 
 let focusTimers = [];
@@ -239,14 +277,9 @@ function isFieldOrPicker(el) {
 
 function onPanelFocus(e) {
     if (!isFieldOrPicker(e.target)) return;
-    clearTimeout(thawTimer);
-    if (!frozen) {
-        if (!keyboardUp()) rememberFullHeight();
-        restTop = Number.parseFloat(panel.style.top) || panel.getBoundingClientRect().top;
-        const body = panel.querySelector('.iow-body');
-        if (body) { body.style.removeProperty('padding-bottom'); basePad = Number.parseFloat(getComputedStyle(body).paddingBottom) || 0; }
-    }
-    frozen = true;
+    startTyping();
+    const body = panel.querySelector('.iow-body');
+    if (body && !isWideScreen() && body.contains(e.target) && e.target.matches('input, textarea')) giveRoom(body, guessKeyboard());
     // the keyboard slides up over about half a second: line the box up again as it settles (inside scroll only)
     focusTimers.forEach(clearTimeout);
     focusTimers = [0, 320, 650].map(ms => setTimeout(keepFieldInView, ms));
