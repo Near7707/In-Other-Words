@@ -81,6 +81,20 @@ export function judgeLanguage(text) {
     return guess === lang ? 'target' : 'other';
 }
 
+/**
+ * Correction needs text in the target language. True when fewer than 3 in 10 words are in Latin letters
+ * (a Korean line with maybe a name in it) while the target is a Latin-letter language.
+ * A few Korean words in an English line stay false: correction puts those in the target language.
+ */
+export function mostlyOtherLanguage(text) {
+    if (!LATIN_TARGETS.has(targetLanguageName(getSettings()))) return false;
+    // Counted in words: one Korean word holds as much as one English word, and a name stays one word.
+    const words = String(text ?? '').match(/\p{L}+/gu) || [];
+    if (!words.length) return false;
+    const latin = words.filter(w => /\p{Script=Latin}/u.test(w)).length;
+    return latin / words.length < 0.3;
+}
+
 /** Why a text should not be sent at all, or '' if it can be. (Text already in the target language is handled by the mode.) */
 export function precheck(text) {
     const trimmed = String(text ?? '').trim();

@@ -2,7 +2,7 @@ import { t, setLanguage, getLanguage } from './src/i18n.js';
 import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
 import { gatherReferences, getCurrentCharacter, buildCardText, getPersonaSheet, getRawPersonaSheet, sheetPrint } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay, tidySummary, parseCorrection } from './src/prompt.js';
-import { precheck, judgeLanguage, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
+import { precheck, judgeLanguage, mostlyOtherLanguage, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNoteBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup, uid } from './src/util.js';
@@ -122,6 +122,8 @@ function replyLength(mode, study) {
  *   instruction: one-time instruction to use instead of the ones written in the text.
  *   strength: correction strength just this once.
  */
+let switchNoticeShown = false;
+
 async function translate(opts = {}) {
     if (state === 'busy') return;
     const ta = textarea();
@@ -142,8 +144,20 @@ async function translate(opts = {}) {
     // into the target language, so a wrong guess still ends in the target language.
     const asked = opts.mode ?? s.mode;
     const lang = judgeLanguage(body);
-    const mode = asked === 'auto' ? (lang === 'other' ? s.autoMode : 'correct') : asked;
-    const how = asked === 'auto' ? 'auto' : opts.mode ? 'once' : 'fixed';
+    let mode = asked === 'auto' ? (lang === 'other' ? s.autoMode : 'correct') : asked;
+    let how = asked === 'auto' ? 'auto' : opts.mode ? 'once' : 'fixed';
+    // Correct as the usual mode, but the line is (nearly) all another language: correcting would only
+    // translate it with the wrong rules, so it goes the way Auto sends other languages. Correct picked
+    // just for this message still corrects.
+    if (how === 'fixed' && mode === 'correct' && mostlyOtherLanguage(body)) {
+        mode = s.autoMode;
+        how = 'switched';
+        // Said once a session; the confirm panel also shows it every time.
+        if (!switchNoticeShown) {
+            switchNoticeShown = true;
+            toast('info', t('t_switched', { lang: targetLanguageName(), mode: t(mode === 'translate' ? 'mode_translate' : 'mode_interpret') }));
+        }
+    }
     if (lang === 'target' && (mode === 'translate' || mode === 'interpret')) {
         toast('info', t('t_already_target', { lang: targetLanguageName() }));
         return;
@@ -247,7 +261,9 @@ function redo(mode) {
     if (!lastRun) return;
     const s = getSettings();
     let keep = mode ?? lastRun.pickedMode ?? (lastRun.how === 'once' ? lastRun.mode : undefined);
-    if (keep === s.mode) keep = undefined; // same as the usual mode: not a one-off
+    // Same as the usual mode: not a one-off. After a switch away from Correct, picking Correct
+    // must stay a one-off, or the same switch would happen again.
+    if (keep === s.mode && !(lastRun.how === 'switched' && keep === 'correct')) keep = undefined;
     let strength = lastRun.pickedStrength ?? (lastRun.strengthHow === 'once' ? lastRun.strength : undefined);
     if (strength === s.correctStrength) strength = undefined;
 

@@ -79,7 +79,7 @@ const KEEP = ['id', 'time', 'source', 'body', 'result', 'refs', 'tokens', 'room'
     'usedInstruction', 'pickedMode', 'instructionFromText', 'styleId', 'styleName',
     'strength', 'strengthHow', 'pickedStrength', 'study', 'fixes', 'explainMissing', 'target', 'noted'];
 
-const FIX_TYPES = ['error', 'awkward', 'taste', 'meaning', 'rendered'];
+const FIX_TYPES = ['error', 'awkward', 'taste', 'meaning', 'rendered', 'tone'];
 
 /** Fixes of a correction: [{ type, from, to, why }]. Anything else is dropped. */
 export function cleanFixes(list) {

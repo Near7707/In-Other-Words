@@ -1,4 +1,4 @@
-// Review notes: 🔴 and 🟡 fixes from corrections that were sent, kept on the server so phone and PC see the same list.
+// Review notes: 🔴 🟡 fixes and 💬 tone notes from corrections that were sent, kept on the server so phone and PC see the same list.
 //
 // They live in their own file under the user's files (not in the extension settings):
 // - the settings file is sent whole on every save, so a long list would slow every save down;
@@ -8,7 +8,13 @@
 const FILE = 'inOtherWords-review-notes.json';
 const FORMAT = 1;
 export const NOTE_LIMIT = 200;
-export const NOTE_TYPES = ['error', 'awkward'];
+export const NOTE_TYPES = ['error', 'awkward', 'tone'];
+// Kinds a later version may add are kept in the file (not shown), so an older copy open on another device
+// does not drop them when it writes.
+const KIND = /^[a-z]{1,16}$/;
+// Curly quotes the phone types for you, written as straight ones, to tell a quote-only change.
+const plainQuotes = v => String(v ?? '').replace(/[“”„‟″]/g, '"').replace(/[‘’‚‛′]/g, '\'');
+const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/;
 const CONTEXT_LEN = 80; // characters of the corrected sentence kept around the fix
 
 let cache = null; // { v, updated, items }
@@ -28,7 +34,7 @@ function headers() {
 }
 
 function cleanItem(it) {
-    if (!it || typeof it !== 'object' || !NOTE_TYPES.includes(it.type)) return null;
+    if (!it || typeof it !== 'object' || typeof it.type !== 'string' || !KIND.test(it.type)) return null;
     if (typeof it.from !== 'string' || typeof it.to !== 'string') return null;
     const str = v => (typeof v === 'string' ? v : '');
     return {
@@ -199,6 +205,10 @@ export function notesFromRun(run, sent) {
     const time = Date.now();
     return run.fixes
         .filter(f => NOTE_TYPES.includes(f.type) && (f.to ? text.includes(f.to) : same) && (f.from || f.to))
+        // A part written in another language and put into the target one is translation, not a mistake.
+        .filter(f => !(HANGUL.test(f.from) && !HANGUL.test(f.to)))
+        // Only the quote marks changed (the phone's curly quotes): nothing to learn.
+        .filter(f => f.type === 'tone' || plainQuotes(f.from) !== plainQuotes(f.to))
         .map((f, i) => ({
             id: `${time.toString(36)}${i}${Math.random().toString(36).slice(2, 6)}`,
             type: f.type, from: f.from, to: f.to, why: f.why || '',
@@ -209,10 +219,11 @@ export function notesFromRun(run, sent) {
 
 /** Plain text of the notes shown, to save as a file. */
 export function notesAsText(items, { title, dateOf, noReason }) {
-    const marks = { error: '🔴', awkward: '🟡' };
+    const marks = { error: '🔴', awkward: '🟡', tone: '💬' };
     const lines = [title, ''];
     for (const it of items) {
-        lines.push(`${marks[it.type]} ${it.from || '—'} → ${it.to || '—'}${it.count > 1 ? `  ×${it.count}` : ''}`);
+        const what = it.type === 'tone' ? (it.to || it.from || '—') : `${it.from || '—'} → ${it.to || '—'}`;
+        lines.push(`${marks[it.type] || '•'} ${what}${it.count > 1 ? `  ×${it.count}` : ''}`);
         if (it.before || it.after) lines.push(`   ${it.before}[${it.to}]${it.after}`);
         lines.push(`   ${it.why || noReason}`);
         lines.push(`   ${[dateOf(it.time), it.char].filter(Boolean).join(' · ')}`);

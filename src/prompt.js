@@ -13,14 +13,16 @@ function correctInstructions(lang, strength, explain, whyLang) {
         'Rules:',
         `1. ${STRENGTH_RULES[strength] || STRENGTH_RULES.normal}`,
         '2. Keep the meaning, intent and emotional intensity exactly as written. Keep the speaker\'s own voice and register: casual stays casual, rough stays rough; do not turn it into literary prose.',
-        `3. Parts written in another language (for example Korean) are not in ${lang} yet. Write them as the natural ${lang} the user means, fitting the rest of the message.`,
-        '4. Never add actions, results, feelings, sounds, descriptions or dialogue that are not in the source. If something is unclear, choose the narrower reading.',
+        `3. Parts written in another language (for example Korean) are not in ${lang} yet. Write them as the natural ${lang} the user means, fitting the rest of the message. Mark each such part as rendered, never as error or awkward: it is not a mistake.`,
+        '4. Never add actions, results, feelings, sounds, descriptions or dialogue that are not in the source. If something is unclear, choose the narrower reading. (Rule 11 is the one exception.)',
         '5. Reference material is only for understanding: who is who, how they relate, and what objects, abilities and names are and how they physically work. Do not copy details from it into the output.',
         '6. When an object or ability is involved and its verb is wrong, choose the verb that fits how it actually moves.',
         '7. Match the point of view (first/third person) and tense of the user\'s earlier messages in <recent_conversation>.',
         '8. Keep paragraph breaks, quotation mark style, asterisks and other markup exactly as in the source. Write ellipses exactly as the source does: ".." stays "..", "..." stays "...".',
         '9. Use the spellings of names and terms given in the reference material. If a name in the source is an obvious misspelling of a name in the reference material, use the reference spelling. Never swap in a different person.',
         '10. Do not bring in stock AI phrasing or the phrases listed under <avoid_phrases>.',
+        '11. If <one_time_instruction> says what the user means or wants the line to do (for example "asking them to wait"), that is the intended meaning, and the source may be only a rough try at it. Rewrite the line so it clearly says that in natural ' + lang + ', adding the words it needs, at any strength. This is not adding content. Mark the change as error or awkward, whichever fits, so the user learns how to say it.',
+        ...(explain ? ['12. Tone notes: also look at words you left as they are. If some clearly sound ruder, colder, stiffer, more childish or cruder than the user likely means here, or are rarely used, old-fashioned or textbook-like, add a tone note. Do not change those words for it. At most 2 tone notes, and none when nothing clearly stands out.'] : []),
         '',
         'Answer in exactly this shape and nothing else:',
         '<corrected>',
@@ -31,7 +33,7 @@ function correctInstructions(lang, strength, explain, whyLang) {
             ? '<fix type="error"><from>exact original words</from><to>new words</to><why>reason</why></fix>'
             : '<fix type="error"><from>exact original words</from><to>new words</to></fix>',
         '</changes>',
-        'One <fix> per change, in the order they appear. type is one of: error (clearly wrong), awkward (correct but a native speaker would find it odd), taste (optional, a matter of preference), meaning (the change may shift what the user meant; use it when you are not sure what they meant), rendered (a part written in another language that you put into the target language).',
+        'One <fix> per change, in the order they appear. type is one of: error (clearly wrong), awkward (correct but a native speaker would find it odd), taste (optional, a matter of preference), meaning (the change may shift what the user meant; use it when you are not sure what they meant), rendered (a part written in another language that you put into the target language)' + (explain ? ', tone (a tone note from rule 12: <from> and <to> are both the exact words as they stand in the corrected message, unchanged; <why> says how they come across and a more neutral way to say it).' : '.'),
         explain
             ? `<why> is one short, plain sentence in ${whyLang} for a learner: what was wrong and why the new words fit. No grammar jargon where plain words work.`
             : 'Do not explain the changes.',
@@ -265,7 +267,7 @@ export function parseCorrection(raw) {
             const to = unwrapTag(m[2], 'to');
             if (from === null || to === null) continue;
             fixes.push({
-                type: ['error', 'awkward', 'taste', 'meaning', 'rendered'].includes(type) ? type : 'awkward',
+                type: ['error', 'awkward', 'taste', 'meaning', 'rendered', 'tone'].includes(type) ? type : 'awkward',
                 from: from.trim(), to: to.trim(), why: (unwrapTag(m[2], 'why') || '').trim(),
             });
         }

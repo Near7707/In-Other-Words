@@ -2,7 +2,7 @@ import { t, setLanguage, getLanguage } from './i18n.js';
 import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark, targetLanguageName } from './settings.js';
 import { currentRoomKey, currentPersonaAvatar } from './store.js';
 import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom, confirmPopup } from './util.js';
-import { cachedNotes, refreshNotes, clearNotes, notesAsText, NOTE_LIMIT } from './notes.js';
+import { cachedNotes, refreshNotes, clearNotes, notesAsText, NOTE_LIMIT, NOTE_TYPES } from './notes.js';
 import { getCurrentCharacter, isGroupChat, sheetState } from './refs.js';
 
 const ICON_GEAR = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>';
@@ -547,13 +547,24 @@ function strengthBlock(run) {
     </div>`;
 }
 
-const FIX_MARKS = { error: '🔴', awkward: '🟡', taste: '⚪', meaning: '⚠', rendered: '↪' };
+const FIX_MARKS = { error: '🔴', awkward: '🟡', taste: '⚪', meaning: '⚠', rendered: '↪', tone: '💬' };
+
+/** "from → to", or for a tone note (nothing changed) just the words. */
+function fixWords(f) {
+    if (f.type === 'tone') return `<b>${esc(f.to || f.from || '—')}</b>`;
+    return `<span class="iow-fix-from">${esc(f.from || '—')}</span> → <b>${esc(f.to || '—')}</b>`;
+}
+
+/** Real changes, without the tone notes (those leave the words as they are). */
+function changesOf(fixes) {
+    return (fixes || []).filter(f => f.type !== 'tone');
+}
 
 function fixCounts(fixes) {
     return Object.keys(FIX_MARKS).map(k => {
         const n = fixes.filter(f => f.type === k).length;
         if (!n) return '';
-        return k === 'rendered' ? t('fix_rendered_n', { n }) : `${FIX_MARKS[k]} ${n}`;
+        return k === 'rendered' ? t('fix_rendered_n', { n }) : k === 'tone' ? t('fixes_tone_n', { n }) : `${FIX_MARKS[k]} ${n}`;
     }).filter(Boolean).join(' · ');
 }
 
@@ -561,7 +572,7 @@ function fixRows(fixes) {
     return fixes.map(f => `<div class="iow-fix">
             <span class="iow-fix-mark" aria-label="${esc(t(`fix_${f.type}`))}">${FIX_MARKS[f.type]}</span>
             <div class="iow-row-text">
-                <div class="iow-fix-line"><span class="iow-fix-from">${esc(f.from || '—')}</span> → <b>${esc(f.to || '—')}</b></div>
+                <div class="iow-fix-line">${fixWords(f)}</div>
                 ${f.why ? `<div class="iow-desc">${esc(f.why)}</div>` : ''}
             </div>
         </div>`).join('');
@@ -578,14 +589,16 @@ function fixSummary(run) {
     let head, desc;
     if (!fixes) { head = t('fixes_title'); desc = t('fixes_unknown'); }
     else if (!fixes.length) { head = t('fixes_none'); desc = t('fixes_none_desc'); }
-    else { head = t('fixes_n', { n: fixes.length }); desc = `${fixCounts(fixes)} · ${t('fixes_study_hint')}`; }
+    else { head = t('fixes_n', { n: changesOf(fixes).length }); desc = `${fixCounts(fixes)} · ${t('fixes_study_hint')}`; }
     return `<div class="iow-row iow-row-col"><div class="iow-name">${esc(head)}</div><div class="iow-desc">${esc(desc)}</div></div>`;
 }
 
 /** Study mode: before and after, then every fix with its reason. */
 function studyBlock(run) {
     const fixes = run.fixes || [];
-    const parts = [t('fixes_n', { n: fixes.length }), t(STRENGTH_KEYS[run.strength] || 'strength_normal')];
+    const parts = [t('fixes_n', { n: changesOf(fixes).length }), t(STRENGTH_KEYS[run.strength] || 'strength_normal')];
+    const tones = fixes.length - changesOf(fixes).length;
+    if (tones) parts.push(t('fixes_tone_n', { n: tones }));
     if (run.styleName) parts.push(t('style_named', { name: run.styleName }));
     return `<div class="iow-row iow-row-col">
             <div class="iow-name">${esc(t('study_before'))}</div><div class="iow-past-text iow-full iow-muted-text">${esc(run.source)}</div>
@@ -602,7 +615,7 @@ function pastFixes(run) {
     if (run.mode !== 'correct' || !run.fixes?.length) return '';
     return `<button type="button" class="iow-fixfold" data-fixfold aria-expanded="${fixesOpen}">
             <span class="iow-fold-arrow" aria-hidden="true">${fixesOpen ? '▾' : '▸'}</span>
-            <span class="iow-fixfold-text">${esc(`${t('fixes_n', { n: run.fixes.length })} · ${fixCounts(run.fixes)}`)}</span>
+            <span class="iow-fixfold-text">${esc(`${t('fixes_n', { n: changesOf(run.fixes).length })} · ${fixCounts(run.fixes)}`)}</span>
             ${run.fixes.some(f => f.why) ? `<span class="iow-fixfold-kind">${esc(t('fixes_reasons'))}</span>` : ''}
         </button>
         ${fixesOpen ? fixRows(run.fixes) : ''}`;
@@ -611,7 +624,8 @@ function pastFixes(run) {
 /** Mode buttons in the confirm panel: another mode redoes this message that way. */
 function modeBlock(run) {
     const current = run.pickedMode ?? (run.how === 'auto' ? 'auto' : run.mode);
-    const key = run.how === 'auto' ? (run.mode === 'correct' ? 'mode_used_auto_correct' : 'mode_used_auto') : run.how === 'once' ? 'mode_used_once' : 'mode_used_fixed';
+    const key = run.how === 'auto' ? (run.mode === 'correct' ? 'mode_used_auto_correct' : 'mode_used_auto')
+        : run.how === 'once' ? 'mode_used_once' : run.how === 'switched' ? 'mode_used_switched' : 'mode_used_fixed';
     const used = t(key, { mode: modeName(run.mode) });
     // One line until a mode is picked; then the picked line shows under it.
     const note = run.pickedMode
@@ -781,7 +795,7 @@ function renderMemo() {
 // ---------- review notes ----------
 
 function notesTotal() {
-    return cachedNotes()?.items.length || 0;
+    return (cachedNotes()?.items || []).filter(it => NOTE_TYPES.includes(it.type)).length;
 }
 
 /** Read the list from the server, then redraw if a screen that shows it is open (not while typing). */
@@ -821,9 +835,9 @@ function noteRow(it) {
         ? `<div class="iow-note-ctx">${esc(it.before)}<mark>${esc(it.to)}</mark>${esc(it.after)}</div>` : '';
     const meta = [noteDate(it.time), it.char].filter(Boolean).join(' · ');
     return `<div class="iow-fix iow-note">
-            <span class="iow-fix-mark" aria-label="${esc(t(`fix_${it.type}`))}">${it.type === 'error' ? '🔴' : '🟡'}</span>
+            <span class="iow-fix-mark" aria-label="${esc(t(`fix_${it.type}`))}">${FIX_MARKS[it.type] || '•'}</span>
             <div class="iow-row-text">
-                <div class="iow-fix-line"><span class="iow-fix-from">${esc(it.from || '—')}</span> → <b>${esc(it.to || '—')}</b>${it.count > 1 ? ` <span class="iow-count">×${it.count}</span>` : ''}</div>
+                <div class="iow-fix-line">${fixWords(it)}${it.count > 1 ? ` <span class="iow-count">×${it.count}</span>` : ''}</div>
                 ${ctx}
                 <div class="iow-desc${it.why ? '' : ' iow-note-noreason'}">${esc(it.why || t('notes_no_reason'))}</div>
                 ${meta ? `<div class="iow-note-meta">${esc(meta)}</div>` : ''}
@@ -835,7 +849,7 @@ function noteRow(it) {
 function notesShown() {
     const all = cachedNotes()?.items || [];
     const lang = shownLang(all);
-    const inLang = all.filter(it => it.lang === lang);
+    const inLang = all.filter(it => it.lang === lang && NOTE_TYPES.includes(it.type));
     return { all, lang, inLang, list: noteType === 'all' ? inLang : inLang.filter(it => it.type === noteType) };
 }
 
@@ -844,8 +858,13 @@ function renderNotes() {
     const { all, lang, inLang, list } = notesShown();
     const langs = noteLangs(all);
     const n = k => inLang.filter(it => it.type === k).length;
-    const seg = `<div class="iow-seg iow-seg-3" role="radiogroup">${[['all', t('notes_all', { n: inLang.length })], ['error', t('notes_error', { n: n('error') })], ['awkward', t('notes_awkward', { n: n('awkward') })]]
-        .map(([v, label]) => `<button type="button" role="radio" aria-checked="${noteType === v}" class="${noteType === v ? 'on' : ''}" data-notetype="${v}">${esc(label)}</button>`).join('')}</div>`;
+    // 💬 gets its own tab only once there are tone notes.
+    const kinds = [['all', t('notes_all', { n: inLang.length })], ['error', t('notes_error', { n: n('error') })], ['awkward', t('notes_awkward', { n: n('awkward') })]];
+    if (n('tone') || noteType === 'tone') kinds.push(['tone', t('notes_tone', { n: n('tone') })]);
+    // Four tabs do not fit the words on a phone: then the kinds show as mark + count.
+    const short = kinds.length > 3;
+    const seg = `<div class="iow-seg iow-seg-${kinds.length}" role="radiogroup">${kinds
+        .map(([v, label]) => `<button type="button" role="radio" aria-checked="${noteType === v}" class="${noteType === v ? 'on' : ''}" data-notetype="${v}" aria-label="${esc(label)}">${esc(short && v !== 'all' ? `${FIX_MARKS[v]} ${n(v)}` : label)}</button>`).join('')}</div>`;
     const langPick = langs.length > 1
         ? `<select class="iow-select iow-note-lang" data-notelang aria-label="${esc(t('notes_lang'))}">${langs.map(l => `<option value="${esc(l)}"${l === lang ? ' selected' : ''}>${esc(l || '—')}</option>`).join('')}</select>` : '';
     let main;
@@ -1050,7 +1069,7 @@ function onPanelClick(e) {
         return actions?.[act]?.(el.dataset);
     }
     if (el.dataset.notetype) {
-        noteType = ['error', 'awkward'].includes(el.dataset.notetype) ? el.dataset.notetype : 'all';
+        noteType = NOTE_TYPES.includes(el.dataset.notetype) ? el.dataset.notetype : 'all';
         return render();
     }
     if (el.dataset.fixfold !== undefined) {
