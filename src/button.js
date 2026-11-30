@@ -100,7 +100,8 @@ export function renderButton(state) {
  * A spot is kept one of two ways, by where it was dropped:
  * - upper half of the screen: `top`, px from the top of the screen — stays put when the keyboard opens;
  * - lower half: `above`, px above the input box — rises with the box (keyboard, a longer message);
- * - 0.3.9: on the input box itself: `inBar`, px above the box's bottom edge — sits on the bar and rises with it.
+ * - on the input box itself: `barTop`, px below the box's top edge (like Tavvy's bed) — sits on the bar and
+ *   rises with it, also when the message gets longer. (0.3.9 kept `inBar` from the bottom edge; moved over once.)
  * The input box is #send_form, so rows other extensions add above it (inside #form_sheld) do not move it.
  * Older spots (share of the visible screen, `y`/`barB`) are turned into this once, on the screen they belong to.
  */
@@ -116,7 +117,7 @@ function floorY(r = inputRect()) {
 }
 
 function isNewSpot(q) {
-    return q && Number.isFinite(q.x) && (Number.isFinite(q.top) || Number.isFinite(q.above) || Number.isFinite(q.inBar));
+    return q && Number.isFinite(q.x) && (Number.isFinite(q.top) || Number.isFinite(q.above) || Number.isFinite(q.barTop));
 }
 
 /** Turn a centre point (rect numbers) into a spot to keep. */
@@ -125,7 +126,7 @@ function spotFor(cx, cy) {
     const floor = floorY(input);
     const x = Math.min(1, Math.max(0, cx / Math.max(1, window.innerWidth)));
     // Centre dropped on the input box: keep it on the bar.
-    if (input && cy > input.top) return { x, inBar: Math.max(0, Math.round(input.bottom - cy)) };
+    if (input && cy > input.top) return { x, barTop: Math.max(0, Math.round(cy - input.top)) };
     return cy > floor / 2
         ? { x, above: Math.max(0, Math.round(floor - cy)) }
         : { x, top: Math.round(cy) };
@@ -170,6 +171,15 @@ export function placeFloat() {
     const s = getSettings();
     const kind = screenKind();
     let pos = s.floatPos?.v === POS_FORMAT ? s.floatPos[kind] : null;
+    // 0.3.9 bar spot (from the bottom edge) → from the top edge, like Tavvy.
+    if (pos && Number.isFinite(pos.inBar) && !Number.isFinite(pos.barTop)) {
+        const r = inputRect();
+        if (r) {
+            pos = { x: pos.x, barTop: Math.max(0, Math.round(r.height - pos.inBar)) };
+            s.floatPos[kind] = pos;
+            saveSettings();
+        }
+    }
     if (pos && !isNewSpot(pos)) {
         const up = upgradeSpot(pos);
         if (up !== pos) {
@@ -185,7 +195,7 @@ export function placeFloat() {
     let cy;
     if (isNewSpot(pos)) {
         cx = pos.x * W;
-        if (Number.isFinite(pos.inBar) && input) cy = input.bottom - pos.inBar;
+        if (Number.isFinite(pos.barTop) && input) cy = input.top + pos.barTop;
         else if (Number.isFinite(pos.above)) cy = floor - pos.above;
         else cy = Number.isFinite(pos.top) ? pos.top : floor - FLOAT_SIZE / 2 - 12;
     } else {
@@ -196,7 +206,7 @@ export function placeFloat() {
     let top = cy - FLOAT_SIZE / 2;
     left = Math.max(EDGE, Math.min(left, W - FLOAT_SIZE - EDGE));
     // Not on the input box unless it was put on the bar; never above the top of the screen.
-    const lowest = Number.isFinite(pos?.inBar) && input ? input.bottom - FLOAT_SIZE : floor - FLOAT_SIZE - EDGE;
+    const lowest = Number.isFinite(pos?.barTop) && input ? input.bottom - FLOAT_SIZE : floor - FLOAT_SIZE - EDGE;
     top = Math.max(EDGE, Math.min(top, lowest));
     const d = rectToFixed();
     btn.style.setProperty('left', `${Math.round(left + d.x)}px`, 'important');
