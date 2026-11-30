@@ -306,7 +306,7 @@
     box-shadow: inset 0 0 0 1000px var(--iow-field) !important;
     color: var(--iow-text) !important;
     -webkit-text-fill-color: var(--iow-text) !important;
-    font-size: 16px !important;
+    font-size: 14px !important; /* 0.3.4: same as the panel text, like NAIce Shot */
     font-family: inherit;
     padding: 0 12px !important;
 }
@@ -449,7 +449,7 @@
     box-shadow: inset 0 0 0 1000px var(--iow-field) !important;
     color: var(--iow-text) !important;
     -webkit-text-fill-color: var(--iow-text) !important;
-    font-size: 16px !important;
+    font-size: 14px !important; /* 0.3.4: same as the panel text, like NAIce Shot */
     line-height: 1.4;
     font-family: inherit;
     padding: 8px 12px !important;

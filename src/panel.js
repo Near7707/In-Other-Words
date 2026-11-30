@@ -40,6 +40,7 @@ export function openPanel(which, payload) {
         panel.addEventListener('input', onPanelInput);
         panel.addEventListener('keydown', onPanelKey);
         panel.addEventListener('focusin', onPanelFocus);
+        panel.addEventListener('focusout', onPanelBlur);
         document.body.appendChild(panel);
         document.addEventListener('pointerdown', onOutsideDown, true);
         document.addEventListener('click', onOutsideClick, true);
@@ -64,6 +65,8 @@ export function closePanel() {
     panel = null;
     focusTimers.forEach(clearTimeout);
     focusTimers = [];
+    clearTimeout(thawTimer);
+    frozen = false;
     document.removeEventListener('pointerdown', onOutsideDown, true);
     // the click listener stays until it has eaten the click that closed us (it removes itself)
     if (!swallowClick) document.removeEventListener('click', onOutsideClick, true);
@@ -131,6 +134,10 @@ function topLimit(area, d) {
  */
 function placePanel() {
     if (!panel) return;
+    // 0.3.4: while you type in the panel it keeps the size and spot it had before the keyboard
+    // (the NAIce Shot way). Only the inside scrolls, so nothing jumps or gets cut while the keyboard moves.
+    if (frozen) { keepFieldInView(); return; }
+    if (!document.activeElement?.matches?.('input, textarea, select')) rememberFullHeight();
     const area = visibleArea();
     const d = rectToFixed();
     const sheld = document.getElementById('sheld');
@@ -183,32 +190,83 @@ function contentHeight(body) {
 }
 
 /**
- * iPhone: with the keyboard up the panel shrinks to the space above it, and Safari does not
- * scroll a fixed panel's content to the focused box (a finger swipe may not either).
- * So the body is scrolled here, by our own numbers, until the box sits at the bottom of the panel.
+ * 0.3.4: the panel stays where it was; only its body scrolls so the box you type in sits above the keyboard.
+ * Counted inside the panel (box rect minus panel rect), so Safari's and Chrome's different rect numbers cancel out.
+ * While the keyboard is up the body gets that much extra room at its end, so the last box can scroll up too.
+ * It only ever scrolls down to reveal the box, never back, so the inside does not jiggle while the keyboard moves.
  */
+let fullH = 0;      // visible height with no keyboard, remembered while nothing is being typed
+let restTop = 0;    // panel top when typing started
+let basePad = 0;    // body's own bottom padding
+function rememberFullHeight() {
+    const h = window.visualViewport?.height || window.innerHeight;
+    if (h > 0) fullH = h;
+}
+function keyboardUp() {
+    const vv = window.visualViewport;
+    return Boolean(vv && fullH && vv.height < fullH - 80);
+}
 function keepFieldInView() {
     const el = document.activeElement;
-    if (!panel || !(el instanceof HTMLElement) || !panel.contains(el) || !el.matches('input, textarea')) return;
-    const body = panel.querySelector('.iow-body');
-    if (!body || !body.contains(el)) return;
-    const top = el.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
-    // A box taller than the room left: show its top, where typing starts.
-    if (el.offsetHeight + 20 > body.clientHeight) {
-        body.scrollTop = Math.max(0, top - 8);
-        return;
+    const body = panel?.querySelector('.iow-body');
+    if (!body) return;
+    if (!(el instanceof HTMLElement) || !body.contains(el) || !el.matches('input, textarea')) return;
+    const pr = panel.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    let seen; // how much of the panel, from its top, you can see
+    if (keyboardUp()) {
+        const vv = window.visualViewport;
+        body.style.setProperty('padding-bottom', `${Math.round(basePad + (fullH - vv.height))}px`);
+        seen = vv.height - restTop - (isWideScreen() ? 16 : 56);
+    } else {
+        seen = body.getBoundingClientRect().bottom - pr.top - 4;
     }
-    const bottom = top + el.offsetHeight + 12;
-    if (bottom > body.scrollTop + body.clientHeight) body.scrollTop = bottom - body.clientHeight;
-    else if (top - 8 < body.scrollTop) body.scrollTop = Math.max(0, top - 8);
+    const boxBottom = r.bottom - pr.top + 8;
+    const boxTop = r.top - pr.top;
+    const bodyTop = body.getBoundingClientRect().top - pr.top;
+    let d = boxBottom > seen ? boxBottom - seen : 0;
+    if (boxTop - d < bodyTop + 4) d = boxTop - bodyTop - 4; // a box taller than the room: show its top
+    if (d >= 1) body.scrollTop += d;
 }
 
 let focusTimers = [];
+let frozen = false;
+let thawTimer = null;
+
+function isFieldOrPicker(el) {
+    return el instanceof HTMLElement && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea, select');
+}
+
 function onPanelFocus(e) {
-    if (!e.target?.matches?.('input, textarea')) return;
-    // the keyboard slides up over about half a second; place again as it settles
+    if (!isFieldOrPicker(e.target)) return;
+    clearTimeout(thawTimer);
+    if (!frozen) {
+        if (!keyboardUp()) rememberFullHeight();
+        restTop = Number.parseFloat(panel.style.top) || panel.getBoundingClientRect().top;
+        const body = panel.querySelector('.iow-body');
+        if (body) { body.style.removeProperty('padding-bottom'); basePad = Number.parseFloat(getComputedStyle(body).paddingBottom) || 0; }
+    }
+    frozen = true;
+    // the keyboard slides up over about half a second: line the box up again as it settles (inside scroll only)
     focusTimers.forEach(clearTimeout);
-    focusTimers = [0, 250, 500, 800].map(ms => setTimeout(placePanel, ms));
+    focusTimers = [0, 320, 650].map(ms => setTimeout(keepFieldInView, ms));
+}
+
+function onPanelBlur() {
+    // Focus may be moving to the next box in the panel; look again once it has landed.
+    setTimeout(() => {
+        if (!panel || (panel.contains(document.activeElement) && isFieldOrPicker(document.activeElement))) return;
+        focusTimers.forEach(clearTimeout);
+        focusTimers = [];
+        // Right after the keyboard closes the iPhone reports old sizes for a moment, so wait before placing again.
+        clearTimeout(thawTimer);
+        thawTimer = setTimeout(() => {
+            if (!panel) return;
+            frozen = false;
+            panel.querySelector('.iow-body')?.style.removeProperty('padding-bottom');
+            placePanel();
+        }, 700);
+    }, 0);
 }
 
 /** Same rule as the other extensions: narrow screens count as phones. */
