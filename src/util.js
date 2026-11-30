@@ -194,17 +194,6 @@ export function inputTopFixed() {
     return r.top + rectToFixed().y;
 }
 
-/**
- * Bottom edge of the input area. Other extensions put their rows inside #form_sheld above the input box,
- * which moves the top edge; the bottom edge stays put (and still rises with the keyboard).
- */
-export function inputBottomFixed() {
-    const form = document.getElementById('form_sheld') || document.getElementById('send_form');
-    const r = form?.getBoundingClientRect();
-    if (!r || !r.height) return null;
-    return r.bottom + rectToFixed().y;
-}
-
 let insetProbe = null;
 /** iPhone home-bar space at the bottom of the screen (0 elsewhere). */
 export function safeBottom() {

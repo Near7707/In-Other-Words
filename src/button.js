@@ -1,6 +1,6 @@
 import { t } from './i18n.js';
 import { getSettings, saveSettings } from './settings.js';
-import { visibleArea, inputTopFixed, inputBottomFixed, rectToFixed, hasOpenChat } from './util.js';
+import { visibleArea, rectToFixed, hasOpenChat } from './util.js';
 
 // Quotation-mark icon (filled marks read better at small sizes).
 const ICON_QUOTE = '<svg viewBox="4 5 16 14" fill="currentColor" aria-hidden="true"><path d="M10 7.5C7.2 8.3 5.5 10.6 5.5 13.6V17h4.6v-4.6H7.9c.1-1.6 1-2.7 2.6-3.2L10 7.5zm8.5 0c-2.8.8-4.5 3.1-4.5 6.1V17h4.6v-4.6h-2.2c.1-1.6 1-2.7 2.6-3.2l-.5-1.7z"></path></svg>';
@@ -95,50 +95,105 @@ export function renderButton(state) {
 // ---------- floating position ----------
 
 /**
- * Saved position is the button centre as a share of the whole visible screen (not of the area above the input),
- * so other extensions adding rows above the input box do not move it. When drawing, it only steps aside
- * if it would actually cover the input area. All numbers are fixed-position style numbers, so it also
- * works on iPhone with the keyboard up (the page is scrolled then).
+ * 0.3.8 (the Tavvy way): every number comes from one place, the input box's on-screen rect, so nothing
+ * mixes in iPhone's visualViewport values (they change at other moments while you type, and the button shook).
+ * A spot is kept one of two ways, by where it was dropped:
+ * - upper half of the screen: `top`, px from the top of the screen — stays put when the keyboard opens;
+ * - lower half: `above`, px above the input box — rises with the box (keyboard, a longer message).
+ * The input box is #send_form, so rows other extensions add above it (inside #form_sheld) do not move it.
+ * Older spots (share of the visible screen, `y`/`barB`) are turned into this once, on the screen they belong to.
  */
+function inputRect() {
+    const el = document.getElementById('send_form') || document.getElementById('form_sheld');
+    const r = el?.getBoundingClientRect();
+    return r && r.height ? r : null;
+}
+
+/** Floor for the button: the input box's top, or the bottom of the window. Rect numbers. */
+function floorY(r = inputRect()) {
+    return r ? r.top : window.innerHeight;
+}
+
+function isNewSpot(q) {
+    return q && Number.isFinite(q.x) && (Number.isFinite(q.top) || Number.isFinite(q.above));
+}
+
+/** Turn a centre point (rect numbers) into a spot to keep. */
+function spotFor(cx, cy) {
+    const floor = floorY();
+    const x = Math.min(1, Math.max(0, cx / Math.max(1, window.innerWidth)));
+    return cy > floor / 2
+        ? { x, above: Math.max(0, Math.round(floor - cy)) }
+        : { x, top: Math.round(cy) };
+}
+
+/** An older spot of this screen (0.3.7 and before) → the new kind, measured now. */
+function upgradeSpot(q) {
+    if (!q || !Number.isFinite(q.x) || isNewSpot(q)) return q;
+    const d = rectToFixed();
+    const area = visibleArea(); // the old spot was kept against it; only read here, once
+    const cx = area.left + q.x * area.width - d.x;
+    let cy;
+    if (Number.isFinite(q.barB)) {
+        const form = document.getElementById('form_sheld')?.getBoundingClientRect();
+        if (!form || !form.height) return q;
+        cy = form.bottom - q.barB;
+    } else if (Number.isFinite(q.bar)) {
+        const form = document.getElementById('form_sheld')?.getBoundingClientRect();
+        if (!form || !form.height) return q;
+        cy = form.top + q.bar;
+    } else if (Number.isFinite(q.y)) {
+        cy = area.top + q.y * area.height - d.y;
+    } else {
+        return null;
+    }
+    return spotFor(cx, cy);
+}
+
+let placeFrame = 0;
+/** Many events can come in one moment (keyboard, scrolling, resizing): draw once per frame. */
+function schedulePlace() {
+    if (placeFrame) return;
+    placeFrame = requestAnimationFrame(() => {
+        placeFrame = 0;
+        placeFloat();
+    });
+}
+
 export function placeFloat() {
     const btn = document.getElementById('iow_button');
     if (!btn || !btn.classList.contains('iow-float') || btn.classList.contains('iow-away')) return;
-    const area = visibleArea();
-    const bottom = Math.min(area.top + area.height, inputTopFixed() ?? Infinity);
-    const saved = getSettings().floatPos;
-    const pos = saved?.v === POS_FORMAT ? saved[screenKind()] : null;
-    const inputBottom = inputBottomFixed();
-    // 0.3.3: a bar spot was kept from the top edge of the input area (moves when other rows appear there).
-    // Turn it once into a distance from the bottom edge.
-    if (pos && Number.isFinite(pos.bar) && !Number.isFinite(pos.barB) && inputBottom != null) {
-        const inputTop = inputTopFixed();
-        if (inputTop != null) {
-            pos.barB = Math.max(0, inputBottom - inputTop - pos.bar);
-            delete pos.bar;
+    const s = getSettings();
+    const kind = screenKind();
+    let pos = s.floatPos?.v === POS_FORMAT ? s.floatPos[kind] : null;
+    if (pos && !isNewSpot(pos)) {
+        const up = upgradeSpot(pos);
+        if (up !== pos) {
+            s.floatPos[kind] = up;
+            pos = up;
             saveSettings();
         }
     }
-    // Dropped onto the input bar by the user: stay on it (it moves with the keyboard), only kept on screen.
-    const onBar = pos && Number.isFinite(pos.barB) && Number.isFinite(pos.x) && inputBottom != null;
+    const input = inputRect();
+    const floor = floorY(input);
+    const W = window.innerWidth;
     let cx;
     let cy;
-    if (onBar) {
-        cx = area.left + pos.x * area.width;
-        cy = inputBottom - pos.barB;
-    } else if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
-        cx = area.left + pos.x * area.width;
-        cy = area.top + pos.y * area.height;
+    if (isNewSpot(pos)) {
+        cx = pos.x * W;
+        cy = Number.isFinite(pos.above) ? floor - pos.above : pos.top;
     } else {
-        cx = area.left + area.width - EDGE - FLOAT_SIZE / 2 - 8;
-        cy = bottom - FLOAT_SIZE / 2 - 12;
+        cx = (input ? Math.min(input.right, W) : W) - EDGE - FLOAT_SIZE / 2 - 8;
+        cy = floor - FLOAT_SIZE / 2 - 12;
     }
     let left = cx - FLOAT_SIZE / 2;
     let top = cy - FLOAT_SIZE / 2;
-    left = Math.max(area.left + EDGE, Math.min(left, area.left + area.width - FLOAT_SIZE - EDGE));
-    const lowest = onBar ? area.top + area.height : bottom;
-    top = Math.max(area.top + EDGE, Math.min(top, lowest - FLOAT_SIZE - EDGE));
-    btn.style.setProperty('left', `${Math.round(left)}px`, 'important');
-    btn.style.setProperty('top', `${Math.round(top)}px`, 'important');
+    left = Math.max(EDGE, Math.min(left, W - FLOAT_SIZE - EDGE));
+    // Never on the input box itself; never above the top of the screen.
+    top = Math.max(EDGE, Math.min(top, floor - FLOAT_SIZE - EDGE));
+    const d = rectToFixed();
+    btn.style.setProperty('left', `${Math.round(left + d.x)}px`, 'important');
+    btn.style.setProperty('top', `${Math.round(top + d.y)}px`, 'important');
 }
 
 /** Back to the first spot, for this kind of screen only. */
@@ -180,13 +235,16 @@ function startFloatListeners() {
     document.addEventListener('focusin', updateAway);
     document.addEventListener('focusout', onFocusOut);
     updateAway();
-    window.addEventListener('resize', placeFloat);
-    window.visualViewport?.addEventListener('resize', placeFloat);
-    window.visualViewport?.addEventListener('scroll', placeFloat);
-    const form = document.getElementById('form_sheld');
-    if (form && 'ResizeObserver' in window) {
-        formObserver = new ResizeObserver(() => placeFloat());
-        formObserver.observe(form, { box: 'border-box' });
+    window.addEventListener('resize', schedulePlace);
+    window.addEventListener('scroll', schedulePlace, { passive: true });
+    window.visualViewport?.addEventListener('resize', schedulePlace);
+    window.visualViewport?.addEventListener('scroll', schedulePlace);
+    if ('ResizeObserver' in window) {
+        formObserver = new ResizeObserver(schedulePlace);
+        for (const id of ['form_sheld', 'send_form']) {
+            const el = document.getElementById(id);
+            if (el) formObserver.observe(el, { box: 'border-box' });
+        }
     }
 }
 
@@ -195,9 +253,10 @@ function stopFloatListeners() {
     listening = false;
     document.removeEventListener('focusin', updateAway);
     document.removeEventListener('focusout', onFocusOut);
-    window.removeEventListener('resize', placeFloat);
-    window.visualViewport?.removeEventListener('resize', placeFloat);
-    window.visualViewport?.removeEventListener('scroll', placeFloat);
+    window.removeEventListener('resize', schedulePlace);
+    window.removeEventListener('scroll', schedulePlace);
+    window.visualViewport?.removeEventListener('resize', schedulePlace);
+    window.visualViewport?.removeEventListener('scroll', schedulePlace);
     formObserver?.disconnect();
     formObserver = null;
 }
@@ -221,20 +280,10 @@ function bind(btn) {
             suppressClick = true;
             setTimeout(() => { suppressClick = false; }, 350);
             if (save) {
-                const area = visibleArea();
-                const left = parseFloat(btn.style.left) || 0;
-                const top = parseFloat(btn.style.top) || 0;
+                const r = btn.getBoundingClientRect();
                 const s = getSettings();
                 if (s.floatPos?.v !== POS_FORMAT) s.floatPos = { v: POS_FORMAT, narrow: null, wide: null };
-                const spot = {
-                    x: (left - area.left + FLOAT_SIZE / 2) / area.width,
-                    y: (top - area.top + FLOAT_SIZE / 2) / area.height,
-                };
-                // Centre dropped inside the input area: remember it as a spot on the bar.
-                const inputTop = inputTopFixed();
-                const inputBottom = inputBottomFixed();
-                const cy = top + FLOAT_SIZE / 2;
-                if (inputTop != null && inputBottom != null && cy > inputTop) spot.barB = Math.max(0, inputBottom - cy);
+                const spot = spotFor(r.left + r.width / 2, r.top + r.height / 2);
                 s.floatPos[screenKind()] = spot;
                 saveSettings();
             }
@@ -253,8 +302,7 @@ function bind(btn) {
         }, 550);
         if (btn.classList.contains('iow-float')) {
             const r = btn.getBoundingClientRect();
-            const d = rectToFixed();
-            drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, offX: e.clientX - r.left - d.x, offY: e.clientY - r.top - d.y, moved: false };
+            drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, offX: e.clientX - r.left, offY: e.clientY - r.top, moved: false };
             try { btn.setPointerCapture?.(e.pointerId); } catch { /* not supported */ }
         }
     });
@@ -267,11 +315,11 @@ function bind(btn) {
             btn.classList.add('iow-dragging');
         }
         e.preventDefault();
-        const area = visibleArea();
-        const left = Math.max(area.left + EDGE, Math.min(e.clientX - drag.offX, area.left + area.width - FLOAT_SIZE - EDGE));
-        const top = Math.max(area.top + EDGE, Math.min(e.clientY - drag.offY, area.top + area.height - FLOAT_SIZE - EDGE));
-        btn.style.setProperty('left', `${Math.round(left)}px`, 'important');
-        btn.style.setProperty('top', `${Math.round(top)}px`, 'important');
+        const d = rectToFixed();
+        const left = Math.max(EDGE, Math.min(e.clientX - drag.offX, window.innerWidth - FLOAT_SIZE - EDGE));
+        const top = Math.max(EDGE, Math.min(e.clientY - drag.offY, floorY() - FLOAT_SIZE - EDGE));
+        btn.style.setProperty('left', `${Math.round(left + d.x)}px`, 'important');
+        btn.style.setProperty('top', `${Math.round(top + d.y)}px`, 'important');
     });
     btn.addEventListener('pointerup', () => { clearHold(); endDrag(true); });
     btn.addEventListener('pointercancel', () => { clearHold(); endDrag(true); });
