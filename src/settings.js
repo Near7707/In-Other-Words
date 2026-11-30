@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.4.1';
+export const VERSION = '0.5.0';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -21,6 +21,7 @@ export const LATIN_TARGETS = new Set(['English', 'Spanish', 'French', 'German', 
 
 export const MODES = ['auto', 'translate', 'interpret', 'correct'];
 export const STRENGTHS = ['minimal', 'normal', 'natural'];
+export const ORIG_SHOW = ['off', 'line', 'fold'];
 
 // Marks that already mean something in roleplay text, macros or markdown.
 const BLOCKED_MARKS = ['//', ';;', '!!', '~~', '{{', '}}', '#', '...', '..', '--', '**', '__', '``'];
@@ -60,6 +61,8 @@ export const defaults = Object.freeze({
     autoMode: 'interpret', // what Auto uses for text that is not in the target language (text in it is corrected)
     correctStrength: 'normal', // 'minimal' | 'normal' | 'natural'
     studyMode: false, // explain each fix; the panel opens when a correction is done
+    origShow: 'off', // original under my translated messages: 'off' | 'line' | 'fold'
+    origCorrect: false, // also keep the text before a correction
     instructionMark: '::',
     usePersona: true,
     useCharSummary: true,
@@ -107,6 +110,8 @@ export function getSettings() {
     if (s.autoMode !== 'translate') s.autoMode = 'interpret';
     if (!STRENGTHS.includes(s.correctStrength)) s.correctStrength = 'normal';
     s.studyMode = s.studyMode === true;
+    if (!ORIG_SHOW.includes(s.origShow)) s.origShow = 'off';
+    s.origCorrect = s.origCorrect === true;
     if (typeof s.instructionMark !== 'string') s.instructionMark = defaults.instructionMark;
     s.recentTurns = clampInt(s.recentTurns, 0, 10, defaults.recentTurns);
     s.maxEntries = clampInt(s.maxEntries, 0, 10, defaults.maxEntries);

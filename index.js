@@ -9,6 +9,7 @@ import { toast, confirmPopup, textPopup, uid } from './src/util.js';
 import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loadLast, currentPersonaAvatar, cleanFixes } from './src/store.js';
 import { initWand, ensureWandItem } from './src/wand.js';
 import { addNotes, notesFromRun } from './src/notes.js';
+import { initOriginals, attachOriginal, renderOriginals } from './src/original.js';
 import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
 
 const LOG = '[In Other Words]';
@@ -480,6 +481,19 @@ function noteSentCorrection(id) {
     }
 }
 
+/** Keep what I wrote before the translation inside the sent message (shown under it, never sent to the AI). */
+function keepOriginal(id) {
+    try {
+        if (!lastRun || otherRoom()) return;
+        if (attachOriginal(id, lastRun)) {
+            lastRun.attached = true;
+            keepLast();
+        }
+    } catch (e) {
+        console.warn(LOG, 'original', e);
+    }
+}
+
 // ---------------- setup ----------------
 
 function reloadStyleWithVersion() {
@@ -546,6 +560,7 @@ function init() {
     const on = (name, fn) => { if (name) c.eventSource.on(name, fn); };
     on(ev.CHAT_CHANGED, onChatChanged);
     on(ev.MESSAGE_SENT, (id) => {
+        keepOriginal(id);
         noteSentCorrection(id);
         if (state === 'done') setState('idle');
         closePanel();
@@ -566,8 +581,10 @@ function init() {
         });
     }
 
+    initOriginals();
     onSettingsChanged(src => {
         setLanguage(getSettings().uiLanguage);
+        renderOriginals();
         ensureButton();
         ensureWandItem();
         renderButton();
