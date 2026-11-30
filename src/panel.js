@@ -1,7 +1,7 @@
 import { t, setLanguage, getLanguage } from './i18n.js';
 import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark, targetLanguageName } from './settings.js';
 import { currentRoomKey, currentPersonaAvatar } from './store.js';
-import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom, confirmPopup } from './util.js';
+import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom, confirmPopup, uid } from './util.js';
 import { cachedNotes, refreshNotes, clearNotes, notesAsText, NOTE_LIMIT, NOTE_TYPES } from './notes.js';
 import { getCurrentCharacter, isGroupChat, sheetState } from './refs.js';
 
@@ -22,6 +22,8 @@ const memoOpen = { persona: true, char: true };
 let fixesOpen = true;
 const MEMO_STORES = ['personaSummaries', 'personaNotes', 'charSummaries', 'charNotes'];
 let prevView = 'refs';
+// Quick settings: a style being added or edited in place. id '' = new. Kept here so redraws do not lose it.
+let styleDraft = null;
 let resizeObs = null;
 let actions = null;
 let data = { lastRun: null, lastError: '' };
@@ -71,6 +73,7 @@ export function openPanel(which, payload) {
 
 export function closePanel() {
     if (!panel) return;
+    styleDraft = null;
     panel.remove();
     panel = null;
     focusTimers.forEach(clearTimeout);
@@ -721,18 +724,76 @@ function summaryRow(s) {
     return personRow(char.name, safeSheetState('char'), hasText(s.charNotes, char.avatar), 'char');
 }
 
-/** Quick settings: pick the speaking style for the scene. */
+/** Quick settings: pick the speaking style for the scene, or add / edit one right here. */
 function styleRow(s) {
     const empty = !s.stylePresets.length;
     // Correction (fixed, or maybe in auto) keeps most of the sentence unless the strength is natural.
     const hint = !empty && s.stylePreset && (s.mode === 'correct' || s.mode === 'auto') && s.correctStrength !== 'natural'
         ? `<div class="iow-desc iow-style-hint">${esc(t('style_correct_hint', { natural: t('strength_natural') }))}</div>`
         : '';
+    const busy = Boolean(styleDraft);
+    let controls;
+    if (empty) {
+        controls = `<div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="addStarterStyles"${busy ? ' disabled' : ''}>${esc(t('btn_starter_short'))}</button><button type="button" class="iow-btn-sub" data-act="styleNew"${busy ? ' disabled' : ''}>${esc(t('btn_make_style'))}</button></div>`;
+    } else {
+        const dis = busy ? ' disabled' : '';
+        controls = `<div class="iow-style-ctl">${select('stylePreset', styleOptions(s), s.stylePreset || '', t('style'))}
+            <button type="button" class="iow-btn-sub iow-btn-icon" data-act="styleNew" aria-label="${esc(t('style_add_here'))}" title="${esc(t('style_add_here'))}"${dis}>＋</button>
+            <button type="button" class="iow-btn-sub iow-btn-icon" data-act="styleEdit" aria-label="${esc(t('style_edit_here'))}" title="${esc(t('style_edit_here'))}"${s.stylePreset ? dis : ' disabled'}>✎</button></div>`;
+    }
     return `<div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div><div class="iow-desc">${esc(t(empty ? 'style_desc_empty' : 'style_desc'))}</div>${hint}</div>
-        ${empty
-        ? `<div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="addStarterStyles">${esc(t('btn_starter_short'))}</button><button type="button" class="iow-btn-sub" data-act="openStyleSettings">${esc(t('btn_make_style'))}</button></div>`
-        : select('stylePreset', styleOptions(s), s.stylePreset || '', t('style'))}
+        ${controls}
+    </div>${styleDraft ? styleForm() : ''}`;
+}
+
+/** Add or edit a style inside quick settings. Deleting stays in the Extensions panel (harder to hit by mistake). */
+function styleForm() {
+    const d = styleDraft;
+    return `<div class="iow-style-form">
+        <div class="iow-name">${esc(t(d.id ? 'style_edit_here' : 'style_add_here'))}</div>
+        <input type="text" class="iow-input" data-style-draft="name" value="${esc(d.name)}" placeholder="${esc(t('style_name_ph'))}" aria-label="${esc(t('style_name'))}">
+        <textarea class="iow-textarea" rows="3" data-style-draft="text" placeholder="${esc(t('style_text_ph'))}" aria-label="${esc(t('style_text'))}">${esc(d.text)}</textarea>
+        <div class="iow-btns iow-btns-2">
+            <button type="button" class="iow-btn-main" data-act="styleCancel">${esc(t('btn_cancel_edit'))}</button>
+            <button type="button" class="iow-btn-main iow-btn-go" data-act="styleSave">${esc(t('btn_save'))}</button>
+        </div>
     </div>`;
+}
+
+/** Scroll only inside the panel so the form shows. No auto focus: on phones the keyboard comes when the box is tapped. */
+function focusStyleDraft() {
+    const form = panel?.querySelector('.iow-style-form');
+    const body = panel?.querySelector('.iow-body');
+    if (!form || !body) return;
+    // Show a long instruction whole (up to a limit) instead of a tiny scrolling box.
+    const ta = form.querySelector('textarea');
+    if (ta && ta.scrollHeight > ta.clientHeight) ta.style.height = Math.min(ta.scrollHeight + 4, 180) + 'px';
+    const over = form.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 8;
+    if (over > 0) body.scrollTop += over;
+}
+
+function saveStyleDraft() {
+    const s = getSettings();
+    const name = String(styleDraft?.name || '').trim();
+    const text = String(styleDraft?.text || '').trim();
+    if (!name) {
+        toast('warning', t('style_need_name'));
+        panel?.querySelector('[data-style-draft="name"]')?.focus();
+        return;
+    }
+    const i = styleDraft.id ? s.stylePresets.findIndex(p => p.id === styleDraft.id) : -1;
+    if (i >= 0) {
+        // Keep other fields (such as which starter it came from).
+        s.stylePresets[i] = { ...s.stylePresets[i], name, text };
+    } else {
+        const id = uid();
+        s.stylePresets.push({ id, name, text });
+        s.stylePreset = id; // a new style is picked right away
+    }
+    styleDraft = null;
+    saveSettings();
+    notifySettingsChanged('panel');
+    render();
 }
 
 /** One textarea of the notes screen. */
@@ -1071,6 +1132,16 @@ function onPanelClick(e) {
             loadNotes();
             return;
         }
+        if (act === 'styleNew') { styleDraft = { id: '', name: '', text: '' }; render(); return focusStyleDraft(); }
+        if (act === 'styleEdit') {
+            const p = s.stylePresets.find(x => x.id === s.stylePreset);
+            if (!p) return;
+            styleDraft = { id: p.id, name: p.name || '', text: p.text || '' };
+            render();
+            return focusStyleDraft();
+        }
+        if (act === 'styleCancel') { styleDraft = null; return render(); }
+        if (act === 'styleSave') return saveStyleDraft();
         if (act === 'exportNotes') return exportNotes();
         if (act === 'clearNotes') return clearAllNotes();
         if (act === 'showLast') {
@@ -1138,6 +1209,11 @@ function onPanelKey(e) {
 
 function onPanelInput(e) {
     const el = e.target;
+    if (el.matches('[data-style-draft]')) {
+        // Only the draft changes while typing; nothing is saved or redrawn until Save.
+        if (styleDraft) styleDraft[el.dataset.styleDraft === 'text' ? 'text' : 'name'] = el.value;
+        return;
+    }
     if (el.matches('input[data-instr]')) {
         actions?.setInstruction?.(el.value);
         // the "from ::" badge no longer fits once the box is edited

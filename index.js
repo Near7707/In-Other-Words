@@ -10,7 +10,7 @@ import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loa
 import { initWand, ensureWandItem } from './src/wand.js';
 import { addNotes, notesFromRun } from './src/notes.js';
 import { initOriginals, attachOriginal, renderOriginals } from './src/original.js';
-import { addStarterStyles, seedStylesOnce } from './src/styles.js';
+import { addStarterStyles, seedStylesOnce, updateStarterTexts } from './src/styles.js';
 import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
 
 const LOG = '[In Other Words]';
@@ -584,7 +584,8 @@ function init() {
     on(ev.CHARACTER_RENAMED, onCharacterRenamed);
     on(ev.APP_READY, () => {
         // Settings are fully loaded here, so it is safe to add the starter styles and save once.
-        if (seedStylesOnce()) notifySettingsChanged('seed');
+        const seeded = seedStylesOnce();
+        if (updateStarterTexts() || seeded) notifySettingsChanged('seed');
         ensureButton(); ensureWandItem(); renderExtSettings();
     });
     // Connection profiles can be added, renamed or removed while we run.

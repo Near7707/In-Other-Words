@@ -536,3 +536,12 @@
 }
 .mes .iow-orig-toggle:focus-visible { outline: 1px solid currentColor; border-radius: 4px; }
 .mes .iow-orig-body { padding-left: 16px; }
+
+/* Quick settings: style picker with add / edit buttons, and the in-place form (v0.5.2) */
+#iow_panel .iow-style-ctl { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 64%; }
+#iow_panel .iow-style-ctl select.iow-select { flex: 1 1 auto; min-width: 84px; max-width: none; }
+#iow_panel button.iow-btn-sub.iow-btn-icon { width: 32px; height: 36px !important; padding: 0 !important; max-width: none; flex: none; font-size: 15px !important; }
+#iow_panel .iow-style-form { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 8px; padding: 8px; border: 1px solid var(--iow-border); border-radius: 10px; }
+#iow_panel .iow-style-form input.iow-input { width: 100%; box-sizing: border-box; }
+#iow_panel .iow-style-form textarea.iow-textarea { min-height: 72px; margin: 0 !important; box-sizing: border-box; }
+#iow_panel .iow-style-form .iow-btns { margin: 0; }

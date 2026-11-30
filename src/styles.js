@@ -37,10 +37,18 @@ const STARTERS = [
     },
     {
         def: 'cocky',
-        en: ['Cocky', 'Swaggering and rude, like a punk. Brush the listener off, mix in bragging and mockery. Slang is fine; swear words only where the source has them.'],
-        ko: ['건들건들하게', '껄렁하고 예의 없게. 상대를 대충 대하고 허세와 비아냥을 섞어 막 던지는 말투. 속어는 괜찮고, 욕은 원문에 있을 때만.'],
+        en: ['Cocky', 'Swaggering and cocky, like a street punk. Drawl and talk down to the listener: lazy fillers (nah, huh), smug or mocking endings, bragging. Swear freely where it fits the attitude, strong words too, but do not fill every sentence with swearing, and keep the meaning.'],
+        ko: ['건들건들하게', '껄렁하고 건방지게, 양아치처럼. 늘어지는 말(nah, huh 같은), 상대를 깔보는 말끝, 허세와 비아냥. 태도에 맞으면 센 욕도 자유롭게 섞되, 모든 문장을 욕으로 채우지는 말고 뜻은 그대로.'],
     },
 ];
+
+// Older starter texts. A starter still holding one of these (never edited) gets the new text.
+const OLD_TEXTS = {
+    cocky: {
+        en: ['Swaggering and rude, like a punk. Brush the listener off, mix in bragging and mockery. Slang is fine; swear words only where the source has them.'],
+        ko: ['껄렁하고 예의 없게. 상대를 대충 대하고 허세와 비아냥을 섞어 막 던지는 말투. 속어는 괜찮고, 욕은 원문에 있을 때만.'],
+    },
+};
 
 const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
@@ -67,4 +75,23 @@ export function seedStylesOnce() {
     s.stylesSeeded = true;
     saveSettings();
     return true;
+}
+
+/** Starters nobody edited move to the newer text, in the language they were added in. Returns true if anything changed. */
+export function updateStarterTexts() {
+    const s = getSettings();
+    let changed = false;
+    for (const p of s.stylePresets) {
+        const old = OLD_TEXTS[p.def];
+        const st = STARTERS.find(x => x.def === p.def);
+        if (!old || !st) continue;
+        for (const lang of ['en', 'ko']) {
+            if (old[lang].includes(p.text)) {
+                p.text = st[lang][1];
+                changed = true;
+            }
+        }
+    }
+    if (changed) saveSettings();
+    return changed;
 }
