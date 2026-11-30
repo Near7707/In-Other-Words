@@ -99,7 +99,8 @@ export function renderButton(state) {
  * mixes in iPhone's visualViewport values (they change at other moments while you type, and the button shook).
  * A spot is kept one of two ways, by where it was dropped:
  * - upper half of the screen: `top`, px from the top of the screen — stays put when the keyboard opens;
- * - lower half: `above`, px above the input box — rises with the box (keyboard, a longer message).
+ * - lower half: `above`, px above the input box — rises with the box (keyboard, a longer message);
+ * - 0.3.9: on the input box itself: `inBar`, px above the box's bottom edge — sits on the bar and rises with it.
  * The input box is #send_form, so rows other extensions add above it (inside #form_sheld) do not move it.
  * Older spots (share of the visible screen, `y`/`barB`) are turned into this once, on the screen they belong to.
  */
@@ -115,13 +116,16 @@ function floorY(r = inputRect()) {
 }
 
 function isNewSpot(q) {
-    return q && Number.isFinite(q.x) && (Number.isFinite(q.top) || Number.isFinite(q.above));
+    return q && Number.isFinite(q.x) && (Number.isFinite(q.top) || Number.isFinite(q.above) || Number.isFinite(q.inBar));
 }
 
 /** Turn a centre point (rect numbers) into a spot to keep. */
 function spotFor(cx, cy) {
-    const floor = floorY();
+    const input = inputRect();
+    const floor = floorY(input);
     const x = Math.min(1, Math.max(0, cx / Math.max(1, window.innerWidth)));
+    // Centre dropped on the input box: keep it on the bar.
+    if (input && cy > input.top) return { x, inBar: Math.max(0, Math.round(input.bottom - cy)) };
     return cy > floor / 2
         ? { x, above: Math.max(0, Math.round(floor - cy)) }
         : { x, top: Math.round(cy) };
@@ -181,7 +185,9 @@ export function placeFloat() {
     let cy;
     if (isNewSpot(pos)) {
         cx = pos.x * W;
-        cy = Number.isFinite(pos.above) ? floor - pos.above : pos.top;
+        if (Number.isFinite(pos.inBar) && input) cy = input.bottom - pos.inBar;
+        else if (Number.isFinite(pos.above)) cy = floor - pos.above;
+        else cy = Number.isFinite(pos.top) ? pos.top : floor - FLOAT_SIZE / 2 - 12;
     } else {
         cx = (input ? Math.min(input.right, W) : W) - EDGE - FLOAT_SIZE / 2 - 8;
         cy = floor - FLOAT_SIZE / 2 - 12;
@@ -189,8 +195,9 @@ export function placeFloat() {
     let left = cx - FLOAT_SIZE / 2;
     let top = cy - FLOAT_SIZE / 2;
     left = Math.max(EDGE, Math.min(left, W - FLOAT_SIZE - EDGE));
-    // Never on the input box itself; never above the top of the screen.
-    top = Math.max(EDGE, Math.min(top, floor - FLOAT_SIZE - EDGE));
+    // Not on the input box unless it was put on the bar; never above the top of the screen.
+    const lowest = Number.isFinite(pos?.inBar) && input ? input.bottom - FLOAT_SIZE : floor - FLOAT_SIZE - EDGE;
+    top = Math.max(EDGE, Math.min(top, lowest));
     const d = rectToFixed();
     btn.style.setProperty('left', `${Math.round(left + d.x)}px`, 'important');
     btn.style.setProperty('top', `${Math.round(top + d.y)}px`, 'important');
@@ -317,7 +324,9 @@ function bind(btn) {
         e.preventDefault();
         const d = rectToFixed();
         const left = Math.max(EDGE, Math.min(e.clientX - drag.offX, window.innerWidth - FLOAT_SIZE - EDGE));
-        const top = Math.max(EDGE, Math.min(e.clientY - drag.offY, floorY() - FLOAT_SIZE - EDGE));
+        const input = inputRect();
+        const lowest = input ? input.bottom - FLOAT_SIZE : window.innerHeight - FLOAT_SIZE - EDGE;
+        const top = Math.max(EDGE, Math.min(e.clientY - drag.offY, lowest));
         btn.style.setProperty('left', `${Math.round(left + d.x)}px`, 'important');
         btn.style.setProperty('top', `${Math.round(top + d.y)}px`, 'important');
     });

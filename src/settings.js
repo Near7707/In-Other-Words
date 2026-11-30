@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.3.8';
+export const VERSION = '0.3.9';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -51,7 +51,7 @@ export const defaults = Object.freeze({
     format: SETTINGS_FORMAT,
     showButton: true,
     buttonPlace: 'float', // 'float' | 'bar'
-    floatPos: null, // { v: 2, narrow: spot|null, wide: spot|null }, spot = { x (share of width), top | above (px) }; older spots { x, y, bar?, barB? } are upgraded when drawn
+    floatPos: null, // { v: 2, narrow: spot|null, wide: spot|null }, spot = { x (share of width), top | above | inBar (px) }; older spots { x, y, bar?, barB? } are upgraded when drawn
     targetLanguage: 'English',
     customTarget: '',
     profileId: '',
@@ -118,7 +118,7 @@ export function getSettings() {
 
 /** Phone and PC keep their own button spot. The old single spot (v1) is copied to both. */
 function migrateFloatPos(p) {
-    const ok = q => q && Number.isFinite(q.x) && (Number.isFinite(q.y) || Number.isFinite(q.top) || Number.isFinite(q.above));
+    const ok = q => q && Number.isFinite(q.x) && (Number.isFinite(q.y) || Number.isFinite(q.top) || Number.isFinite(q.above) || Number.isFinite(q.inBar));
     if (!p || typeof p !== 'object') return null;
     if (p.v === 1) return ok(p) ? { v: 2, narrow: { x: p.x, y: p.y }, wide: { x: p.x, y: p.y } } : null;
     if (p.v === 2) return { v: 2, narrow: ok(p.narrow) ? p.narrow : null, wide: ok(p.wide) ? p.wide : null };
