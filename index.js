@@ -10,6 +10,7 @@ import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loa
 import { initWand, ensureWandItem } from './src/wand.js';
 import { addNotes, notesFromRun } from './src/notes.js';
 import { initOriginals, attachOriginal, renderOriginals } from './src/original.js';
+import { addStarterStyles, seedStylesOnce } from './src/styles.js';
 import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
 
 const LOG = '[In Other Words]';
@@ -349,6 +350,15 @@ const actions = {
         closePanel();
         openExtSettings('style');
     },
+    addStarterStyles: () => {
+        const n = addStarterStyles();
+        if (n) {
+            saveSettings();
+            notifySettingsChanged('panel');
+            toast('success', t('starter_styles_added', { n }));
+        } else toast('info', t('starter_styles_none'));
+        if (isPanelOpen()) refreshPanel();
+    },
     hasSent: () => Boolean(lastSent),
     isSummaryBusy: (kind) => (kind ? summaryBusy === kind : Boolean(summaryBusy)),
     resetButton: () => resetFloatPosition(),
@@ -572,7 +582,11 @@ function init() {
         });
     }
     on(ev.CHARACTER_RENAMED, onCharacterRenamed);
-    on(ev.APP_READY, () => { ensureButton(); ensureWandItem(); renderExtSettings(); });
+    on(ev.APP_READY, () => {
+        // Settings are fully loaded here, so it is safe to add the starter styles and save once.
+        if (seedStylesOnce()) notifySettingsChanged('seed');
+        ensureButton(); ensureWandItem(); renderExtSettings();
+    });
     // Connection profiles can be added, renamed or removed while we run.
     for (const name of [ev.CONNECTION_PROFILE_CREATED, ev.CONNECTION_PROFILE_DELETED, ev.CONNECTION_PROFILE_UPDATED]) {
         on(name, () => {

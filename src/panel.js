@@ -479,10 +479,14 @@ function styleBlock(run) {
     const note = changed
         ? `<div class="iow-desc iow-desc-accent iow-ellipsis">${esc(t(correctNext(run) ? 'style_picked_correct' : 'style_picked'))}</div>`
         : `<div class="iow-desc iow-ellipsis">${esc((run.styleName ? t('style_used', { name: run.styleName }) : t('style_used_none')) + (run.styleName ? reach : ''))}</div>`;
+    // A style is picked but correction keeps most of the sentence: say why it barely shows.
+    const hint = s.stylePreset && correctNext(run) && strengthNow(run) !== 'natural'
+        ? `<div class="iow-desc iow-style-hint">${esc(t('style_correct_hint', { natural: t('strength_natural') }))}</div>`
+        : '';
     const opts = styleOptions(s).map(o => `<option value="${esc(o.value)}"${o.value === (s.stylePreset || '') ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
     return `<div class="iow-row iow-row-col">
         <div class="iow-row iow-row-flat"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div></div><select class="iow-select" data-style aria-label="${esc(t('style'))}">${opts}</select></div>
-        ${note}
+        ${note}${hint}
     </div>`;
 }
 
@@ -720,9 +724,13 @@ function summaryRow(s) {
 /** Quick settings: pick the speaking style for the scene. */
 function styleRow(s) {
     const empty = !s.stylePresets.length;
-    return `<div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div><div class="iow-desc">${esc(t(empty ? 'style_desc_empty' : 'style_desc'))}</div></div>
+    // Correction (fixed, or maybe in auto) keeps most of the sentence unless the strength is natural.
+    const hint = !empty && s.stylePreset && (s.mode === 'correct' || s.mode === 'auto') && s.correctStrength !== 'natural'
+        ? `<div class="iow-desc iow-style-hint">${esc(t('style_correct_hint', { natural: t('strength_natural') }))}</div>`
+        : '';
+    return `<div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div><div class="iow-desc">${esc(t(empty ? 'style_desc_empty' : 'style_desc'))}</div>${hint}</div>
         ${empty
-        ? `<div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="openStyleSettings">${esc(t('btn_make_style'))}</button></div>`
+        ? `<div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="addStarterStyles">${esc(t('btn_starter_short'))}</button><button type="button" class="iow-btn-sub" data-act="openStyleSettings">${esc(t('btn_make_style'))}</button></div>`
         : select('stylePreset', styleOptions(s), s.stylePreset || '', t('style'))}
     </div>`;
 }

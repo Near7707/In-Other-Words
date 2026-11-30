@@ -5,6 +5,7 @@ import { getCurrentCharacter, isGroupChat, sheetState } from './refs.js';
 import { currentPersonaAvatar } from './store.js';
 import { esc, confirmPopup, toast, uid, isDarkTheme } from './util.js';
 import { NOTE_LIMIT } from './notes.js';
+import { addStarterStyles } from './styles.js';
 
 let root = null;
 let actions = null;
@@ -114,7 +115,10 @@ function renderStyles() {
     return `<label>${esc(t('style_current'))}</label>
         <select class="text_pole iow-ext-select" data-set="stylePreset">${choose}</select>
         <div class="iow-notes">${items || `<div class="iow-hint">${esc(t('styles_empty'))}</div>`}${newForm}</div>
-        ${editingStyleId ? '' : `<div class="menu_button" data-act="addStyle">${esc(t('btn_add_style'))}</div>`}`;
+        ${editingStyleId ? '' : `<div class="iow-ext-btns">
+            <div class="menu_button" data-act="addStyle">${esc(t('btn_add_style'))}</div>
+            <div class="menu_button" data-act="addStarterStyles">${esc(t('btn_add_starter_styles'))}</div>
+        </div>`}`;
 }
 
 function renderNoteForm(note) {
@@ -365,6 +369,18 @@ async function onClick(e) {
         refreshStyles();
         return;
     }
+    if (act === 'addStarterStyles') {
+        const n = addStarterStyles();
+        if (!n) {
+            toast('info', t('starter_styles_none'));
+            return;
+        }
+        saveSettings();
+        refreshStyles();
+        notifySettingsChanged('ext');
+        toast('success', t('starter_styles_added', { n }));
+        return;
+    }
     if (act === 'editStyle') {
         editingStyleId = el.dataset.id;
         refreshStyles();
@@ -383,8 +399,9 @@ async function onClick(e) {
             toast('warning', t('style_need_name'));
             return;
         }
-        const item = { id: form.dataset.styleForm, name, text };
-        const i = s.stylePresets.findIndex(p => p.id === item.id);
+        const i = s.stylePresets.findIndex(p => p.id === form.dataset.styleForm);
+        // Keep other fields (such as which starter it came from).
+        const item = { ...(i >= 0 ? s.stylePresets[i] : {}), id: form.dataset.styleForm, name, text };
         if (i >= 0) s.stylePresets[i] = item; else s.stylePresets.push(item);
         editingStyleId = null;
         saveSettings();

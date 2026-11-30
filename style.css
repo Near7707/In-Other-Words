@@ -218,6 +218,7 @@
 }
 #iow_panel .iow-desc.iow-desc-accent { color: var(--iow-accent-text); font-weight: 600; }
 #iow_panel .iow-desc.iow-desc-warn, #iow_panel .iow-warn-text { color: var(--iow-warn); font-weight: 600; }
+#iow_panel .iow-desc.iow-style-hint { margin-top: 3px; white-space: normal; }
 #iow_panel .iow-sheet-hint { margin-top: 6px; }
 #iow_panel button.iow-btn-sub {
     flex: none;

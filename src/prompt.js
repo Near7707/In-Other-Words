@@ -22,7 +22,7 @@ function correctInstructions(lang, strength, explain, whyLang) {
         '9. Use the spellings of names and terms given in the reference material. If a name in the source is an obvious misspelling of a name in the reference material, use the reference spelling. Never swap in a different person.',
         '10. Do not bring in stock AI phrasing or the phrases listed under <avoid_phrases>.',
         '11. If <one_time_instruction> says what the user means or wants the line to do (for example "asking them to wait"), that is the intended meaning, and the source may be only a rough try at it. Rewrite the line so it clearly says that in natural ' + lang + ', adding the words it needs, at any strength. This is not adding content. Mark the change as error or awkward, whichever fits, so the user learns how to say it.',
-        ...(explain ? ['12. Tone notes: also look at words you left as they are. If some clearly sound ruder, colder, stiffer, more childish or cruder than the user likely means here, or are rarely used, old-fashioned or textbook-like, add a tone note. Do not change those words for it. At most 2 tone notes, and none when nothing clearly stands out.'] : []),
+        ...(explain ? ['12. Tone notes: also look at words you left as they are. If some clearly sound ruder, colder, stiffer, more childish or cruder than the user likely means here, or are rarely used, old-fashioned or textbook-like, add a tone note. Do not change those words for it. At most 2 tone notes, and none when nothing clearly stands out. Wording that fits a voice the user chose (<style_preset>, the notes, or how <user_character> talks) is intended: never add a tone note for it.'] : []),
         '',
         'Answer in exactly this shape and nothing else:',
         '<corrected>',
@@ -100,6 +100,10 @@ function punctuationRule(lang) {
     return `Punctuation: punctuate the ${lang} text the way native ${lang} writing does, with its own full-width sentence marks (。、！？ and so on), even where the source has no punctuation or uses ".". Keeping the source's markup is about paragraph breaks, quotation marks and asterisks: keep straight double quotes "..." for dialogue as the source has them, and put the ${lang} sentence marks inside them. Ellipses still follow the source.`;
 }
 
+// The sheet's way of talking is the weakest wish: the user's own wording and every chosen wish come first.
+const VOICE_RULE = 'Voice: if <user_character> says how that character talks (register, politeness, speech habits), write their lines in that voice. It is the weakest wish: where the source clearly uses another register, the source wins, and the standing wishes below (<extra_instructions>, notes, <style_preset>) and <one_time_instruction> win over it. The voice only shapes wording; never add pet phrases, details or lines that are not in the source.';
+const VOICE_RULE_CORRECT = ' In this correction it only shapes the words you change.';
+
 const INSTRUCTION_RULE = 'If <one_time_instruction> is given, it is the user\'s own request for this message only. Follow it, even where it changes the rules above. Never write the instruction itself into the output.';
 
 function block(tag, text, attrs = '') {
@@ -131,6 +135,7 @@ export function buildMessages(source, refs, opts = {}) {
         mode === 'correct' ? correctInstructions(lang, strength, Boolean(opts.explain), opts.whyLang || 'English') : fixedInstructions(lang, mode),
         punctuationRule(lang),
         INSTRUCTION_RULE,
+        mode === 'correct' ? VOICE_RULE + VOICE_RULE_CORRECT : VOICE_RULE,
         block('avoid_phrases', avoid.map(x => `- ${x}`).join('\n')),
     ];
     if (refs.persona) {

@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -82,6 +82,7 @@ export const defaults = Object.freeze({
     charNotes: {}, // character avatar file -> { text, updated }
     stylePresets: [], // { id, name, text }
     stylePreset: '', // id of the chosen preset, '' = none (one for all chats)
+    stylesSeeded: false, // starter styles were offered once (v0.5.1)
 });
 
 export function getSettings() {
@@ -103,6 +104,7 @@ export function getSettings() {
     }
     if (!Array.isArray(s.stylePresets)) s.stylePresets = [];
     s.stylePresets = s.stylePresets.filter(p => p && typeof p.id === 'string');
+    s.stylesSeeded = s.stylesSeeded === true;
     if (typeof s.stylePreset !== 'string' || (s.stylePreset && !s.stylePresets.some(p => p.id === s.stylePreset))) s.stylePreset = '';
     if (s.buttonPlace !== 'bar') s.buttonPlace = 'float';
     s.floatPos = migrateFloatPos(s.floatPos);
