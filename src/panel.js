@@ -40,6 +40,8 @@ export function openPanel(which, payload) {
         panel.addEventListener('input', onPanelInput);
         panel.addEventListener('keydown', onPanelKey);
         panel.addEventListener('pointerdown', onPanelPress, true);
+        panel.addEventListener('pointerup', onPanelRelease, true);
+        panel.addEventListener('pointercancel', () => { press = null; }, true);
         panel.addEventListener('focusin', onPanelFocus);
         panel.addEventListener('focusout', onPanelBlur);
         document.body.appendChild(panel);
@@ -245,16 +247,38 @@ function keepFieldInView() {
  * to show it (panel top cut off). Room for the keyboard is given at the touch, before the box gets focus,
  * so Safari can scroll the panel's inside instead.
  */
+/**
+ * 0.3.7: room is given when a finger is lifted after a tap (it hardly moved), right before the box gets focus.
+ * Given at the touch (0.3.5), a scroll that started on a box left a blank strip at the end of the panel.
+ */
+let press = null;
 function onPanelPress(e) {
+    press = null;
     if (isWideScreen() || !(e.target instanceof HTMLElement) || !e.target.matches('input, textarea')) return;
+    press = { x: e.clientX, y: e.clientY, at: Date.now(), target: e.target };
+}
+
+function onPanelRelease(e) {
+    const p = press;
+    press = null;
+    if (!p || Math.abs(e.clientX - p.x) > 10 || Math.abs(e.clientY - p.y) > 10 || Date.now() - p.at > 800) return;
     const body = panel?.querySelector('.iow-body');
-    if (!body || !body.contains(e.target)) return;
+    if (!body || !body.contains(p.target)) return;
     startTyping();
     giveRoom(body, guessKeyboard());
-    // A drag that only scrolls the panel never gives the box focus: undo the room then.
+    // A tap that still gives no focus (a read-only box): undo the room then.
     setTimeout(() => {
         if (panel && !(panel.contains(document.activeElement) && isFieldOrPicker(document.activeElement))) onPanelBlur();
     }, 800);
+}
+
+/** Takes the keyboard room away and pulls the scroll back inside the content, so iPhone redraws at once. */
+function dropRoom() {
+    const body = panel?.querySelector('.iow-body');
+    if (!body) return;
+    body.style.removeProperty('padding-bottom');
+    const max = Math.max(0, body.scrollHeight - body.clientHeight);
+    if (body.scrollTop > max) body.scrollTop = max;
 }
 
 function startTyping() {
@@ -292,13 +316,13 @@ function onPanelBlur() {
         focusTimers.forEach(clearTimeout);
         focusTimers = [];
         // 0.3.6: the room for the keyboard goes now, not with the panel, or a blank strip shows for a moment.
-        panel.querySelector('.iow-body')?.style.removeProperty('padding-bottom');
+        dropRoom();
         // Right after the keyboard closes the iPhone reports old sizes for a moment, so wait before placing again.
         clearTimeout(thawTimer);
         thawTimer = setTimeout(() => {
             if (!panel) return;
             frozen = false;
-            panel.querySelector('.iow-body')?.style.removeProperty('padding-bottom');
+            dropRoom();
             placePanel();
         }, 700);
     }, 0);
