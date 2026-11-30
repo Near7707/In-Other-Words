@@ -1,7 +1,8 @@
-import { t, setLanguage } from './i18n.js';
+import { t, setLanguage, getLanguage } from './i18n.js';
 import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark, targetLanguageName } from './settings.js';
 import { currentRoomKey, currentPersonaAvatar } from './store.js';
-import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom } from './util.js';
+import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom, confirmPopup } from './util.js';
+import { cachedNotes, refreshNotes, clearNotes, notesAsText, NOTE_LIMIT } from './notes.js';
 import { getCurrentCharacter, isGroupChat, sheetState } from './refs.js';
 
 const ICON_GEAR = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>';
@@ -10,7 +11,11 @@ const ICON_BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 const ICON_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>';
 
 let panel = null;
-let view = 'refs'; // 'refs' | 'failed' | 'settings' | 'memo'
+let view = 'refs'; // 'refs' | 'failed' | 'settings' | 'memo' | 'notes'
+// Review notes screen: which kind and language are shown (kept while the page is open).
+let noteType = 'all';
+let noteLang = '';
+let notesState = 'idle'; // 'idle' | 'loading' | 'failed'
 /** Which groups are unfolded on the notes screen (kept while the page is open). */
 const memoOpen = { persona: true, char: true };
 /** The fix list on a past correction is unfolded until folded (kept while the page is open). */
@@ -60,6 +65,8 @@ export function openPanel(which, payload) {
     view = which;
     render();
     requestAnimationFrame(() => setTimeout(checkVisible, 120));
+    // Quick settings show how many review notes there are: read the list in the background.
+    if (which === 'settings' || which === 'notes') loadNotes();
 }
 
 export function closePanel() {
@@ -162,7 +169,7 @@ function placePanel() {
     let maxH = Math.max(160, bottomEdge - topEdge);
     let height = Math.round(natural > 40 ? Math.min(natural, maxH) : maxH);
     let top = bottomEdge - height;
-    if (isWideScreen() && (view === 'settings' || view === 'memo')) {
+    if (isWideScreen() && (view === 'settings' || view === 'memo' || view === 'notes')) {
         // PC: quick settings float in the middle, up to 90% of the screen tall.
         const room = screenBottom - topEdge;
         maxH = Math.max(160, Math.min(room, Math.round(area.height * 0.9)));
@@ -771,6 +778,133 @@ function renderMemo() {
         </div>`;
 }
 
+// ---------- review notes ----------
+
+function notesTotal() {
+    return cachedNotes()?.items.length || 0;
+}
+
+/** Read the list from the server, then redraw if a screen that shows it is open (not while typing). */
+function loadNotes() {
+    if (!cachedNotes()) notesState = 'loading';
+    refreshNotes().then(d => {
+        notesState = d ? 'idle' : 'failed';
+        if (!panel || !(view === 'notes' || view === 'settings')) return;
+        if (panel.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+        render();
+    });
+}
+
+/** Languages in the list, newest first. */
+function noteLangs(items) {
+    const seen = [];
+    for (const it of items) if (!seen.includes(it.lang)) seen.push(it.lang);
+    return seen;
+}
+
+function shownLang(items) {
+    const langs = noteLangs(items);
+    if (langs.includes(noteLang)) return noteLang;
+    const now = targetLanguageName();
+    return langs.includes(now) ? now : (langs[0] ?? '');
+}
+
+function noteDate(time) {
+    const d = new Date(time);
+    if (Number.isNaN(d.getTime()) || !time) return '';
+    if (getLanguage() === 'ko') return `${d.getMonth() + 1}/${d.getDate()}`;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function noteRow(it) {
+    const ctx = it.before || it.after
+        ? `<div class="iow-note-ctx">${esc(it.before)}<mark>${esc(it.to)}</mark>${esc(it.after)}</div>` : '';
+    const meta = [noteDate(it.time), it.char].filter(Boolean).join(' · ');
+    return `<div class="iow-fix iow-note">
+            <span class="iow-fix-mark" aria-label="${esc(t(`fix_${it.type}`))}">${it.type === 'error' ? '🔴' : '🟡'}</span>
+            <div class="iow-row-text">
+                <div class="iow-fix-line"><span class="iow-fix-from">${esc(it.from || '—')}</span> → <b>${esc(it.to || '—')}</b>${it.count > 1 ? ` <span class="iow-count">×${it.count}</span>` : ''}</div>
+                ${ctx}
+                <div class="iow-desc${it.why ? '' : ' iow-note-noreason'}">${esc(it.why || t('notes_no_reason'))}</div>
+                ${meta ? `<div class="iow-note-meta">${esc(meta)}</div>` : ''}
+            </div>
+        </div>`;
+}
+
+/** The notes of the language shown, filtered by kind. */
+function notesShown() {
+    const all = cachedNotes()?.items || [];
+    const lang = shownLang(all);
+    const inLang = all.filter(it => it.lang === lang);
+    return { all, lang, inLang, list: noteType === 'all' ? inLang : inLang.filter(it => it.type === noteType) };
+}
+
+/** Quick settings → Review notes: 🔴 and 🟡 fixes from sent corrections, the same on phone and PC. */
+function renderNotes() {
+    const { all, lang, inLang, list } = notesShown();
+    const langs = noteLangs(all);
+    const n = k => inLang.filter(it => it.type === k).length;
+    const seg = `<div class="iow-seg iow-seg-3" role="radiogroup">${[['all', t('notes_all', { n: inLang.length })], ['error', t('notes_error', { n: n('error') })], ['awkward', t('notes_awkward', { n: n('awkward') })]]
+        .map(([v, label]) => `<button type="button" role="radio" aria-checked="${noteType === v}" class="${noteType === v ? 'on' : ''}" data-notetype="${v}">${esc(label)}</button>`).join('')}</div>`;
+    const langPick = langs.length > 1
+        ? `<select class="iow-select iow-note-lang" data-notelang aria-label="${esc(t('notes_lang'))}">${langs.map(l => `<option value="${esc(l)}"${l === lang ? ' selected' : ''}>${esc(l || '—')}</option>`).join('')}</select>` : '';
+    let main;
+    if (!cachedNotes() && notesState === 'loading') main = `<div class="iow-note-empty"><div class="iow-desc">${esc(t('notes_loading'))}</div></div>`;
+    else if (!cachedNotes() && notesState === 'failed') main = `<div class="iow-note-empty"><div class="iow-desc iow-desc-warn">${esc(t('notes_load_failed'))}</div></div>`;
+    else if (!all.length) main = `<div class="iow-note-empty"><div class="iow-name">${esc(t('notes_empty_title'))}</div><div class="iow-desc">${esc(t('notes_empty_desc'))}</div></div>`;
+    else if (!list.length) main = `<div class="iow-note-empty"><div class="iow-desc">${esc(t('notes_filter_empty'))}</div></div>`;
+    else main = list.map(noteRow).join('');
+    const none = !all.length;
+    if (!cachedNotes()) return `${header(t('qs_notes'), { back: true, gear: false })}<div class="iow-body iow-settings">${main}</div>`;
+    return `${header(t('qs_notes'), { back: true, gear: false })}
+        <div class="iow-body iow-settings">
+            <div class="iow-row iow-row-col iow-note-filters">
+                ${seg}
+                <div class="iow-note-sub"><div class="iow-desc iow-ellipsis">${esc(t('notes_merge_hint'))}</div>${langPick}</div>
+            </div>
+            ${main}
+            <div class="iow-note-foot">
+                <div class="iow-desc">${esc(t('notes_count', { n: all.length, max: NOTE_LIMIT }))}</div>
+                <div class="iow-btns iow-btns-2">
+                    <button type="button" class="iow-btn-main" data-act="exportNotes"${none || !list.length ? ' disabled' : ''}>${esc(t('notes_export'))}</button>
+                    <button type="button" class="iow-btn-main iow-btn-danger" data-act="clearNotes"${none ? ' disabled' : ''}>${esc(t('notes_clear'))}</button>
+                </div>
+            </div>
+        </div>`;
+}
+
+/** Save the notes shown (this language and kind) as a text file. */
+function exportNotes() {
+    const { lang, list } = notesShown();
+    if (!list.length) return;
+    const text = notesAsText(list, { title: t('notes_export_title', { lang: lang || '—' }), dateOf: noteDate, noReason: t('notes_no_reason') });
+    try {
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `review-notes-${String(lang || 'notes').replace(/[^\w-]+/g, '_')}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (e) {
+        console.warn('[In Other Words] export', e);
+        toast('error', t('notes_export_failed'));
+    }
+}
+
+async function clearAllNotes() {
+    const n = notesTotal();
+    if (!n) return;
+    const ok = await confirmPopup(t('notes_clear_confirm', { n }));
+    if (!ok) return;
+    const saved = await clearNotes();
+    if (saved) toast('success', t('notes_cleared'));
+    else toast('error', t('notes_save_failed'));
+    if (panel && view === 'notes') render();
+}
+
 function renderFailed() {
     return `${header(t('failed_title'))}
         <div class="iow-body">
@@ -789,9 +923,12 @@ function renderSettings() {
     const hasBack = Boolean(data.lastRun) || Boolean(data.lastError);
     return `${header(t('panel_settings'), { back: hasBack, gear: false })}
     <div class="iow-body iow-settings">
-        <div class="iow-row">
-            <div class="iow-row-text"><div class="iow-desc iow-ellipsis">${esc(data.lastRun ? (isOtherRoom(data.lastRun) ? t('qs_last_other') + ' ' : '') + data.lastRun.result : t('qs_last_none'))}</div></div>
-            <div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="showLast"${data.lastRun ? '' : ' disabled'}>${esc(t('qs_last'))}</button></div>
+        <div class="iow-row iow-row-col">
+            <div class="iow-desc iow-ellipsis">${esc(data.lastRun ? (isOtherRoom(data.lastRun) ? t('qs_last_other') + ' ' : '') + data.lastRun.result : t('qs_last_none'))}</div>
+            <div class="iow-pair">
+                <button type="button" class="iow-btn-sub" data-act="showLast"${data.lastRun ? '' : ' disabled'}>${esc(t('qs_last'))}</button>
+                <button type="button" class="iow-btn-sub" data-act="openNotes">${esc(t('qs_notes'))}${notesTotal() ? ` <span class="iow-count">${notesTotal()}</span>` : ''}</button>
+            </div>
         </div>
         <div class="iow-cap">${esc(t('qs_cap_translation'))}</div>
         <div class="iow-card">
@@ -849,6 +986,7 @@ function render() {
     let html;
     if (view === 'settings') html = renderSettings();
     else if (view === 'memo') html = renderMemo();
+    else if (view === 'notes') html = renderNotes();
     else if (view === 'failed') html = renderFailed();
     else html = renderRefs();
     panel.innerHTML = html;
@@ -879,7 +1017,7 @@ function onPanelClick(e) {
         if (act === 'close') return closePanel();
         if (act === 'settings') { prevView = view; view = 'settings'; return render(); }
         if (act === 'back') {
-            if (view === 'memo') view = 'settings';
+            if (view === 'memo' || view === 'notes') view = 'settings';
             else view = prevView === 'settings' || prevView === 'memo' ? 'refs' : prevView;
             return render();
         }
@@ -893,6 +1031,16 @@ function onPanelClick(e) {
             if (body) body.scrollTop = 0;
             return;
         }
+        if (act === 'openNotes') {
+            view = 'notes';
+            render();
+            const body = panel.querySelector('.iow-body');
+            if (body) body.scrollTop = 0;
+            loadNotes();
+            return;
+        }
+        if (act === 'exportNotes') return exportNotes();
+        if (act === 'clearNotes') return clearAllNotes();
         if (act === 'showLast') {
             if (!data.lastRun) return;
             prevView = 'settings';
@@ -900,6 +1048,10 @@ function onPanelClick(e) {
             return render();
         }
         return actions?.[act]?.(el.dataset);
+    }
+    if (el.dataset.notetype) {
+        noteType = ['error', 'awkward'].includes(el.dataset.notetype) ? el.dataset.notetype : 'all';
+        return render();
     }
     if (el.dataset.fixfold !== undefined) {
         fixesOpen = !fixesOpen;
@@ -928,6 +1080,11 @@ function onPanelClick(e) {
 
 function onPanelChange(e) {
     const el = e.target;
+    if (el.matches('select[data-notelang]')) {
+        noteLang = el.value;
+        render();
+        return;
+    }
     if (el.matches('select[data-style]')) {
         actions?.pickStyle?.(el.value);
         return;

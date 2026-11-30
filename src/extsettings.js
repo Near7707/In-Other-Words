@@ -4,6 +4,7 @@ import { profileOptions } from './panel.js';
 import { getCurrentCharacter, isGroupChat, sheetState } from './refs.js';
 import { currentPersonaAvatar } from './store.js';
 import { esc, confirmPopup, toast, uid, isDarkTheme } from './util.js';
+import { NOTE_LIMIT } from './notes.js';
 
 let root = null;
 let actions = null;
@@ -180,6 +181,9 @@ export function renderExtSettings() {
             <select class="text_pole iow-ext-select" data-set="correctStrength">${opt('minimal', t('strength_minimal'), s.correctStrength)}${opt('normal', t('strength_normal'), s.correctStrength)}${opt('natural', t('strength_natural'), s.correctStrength)}</select>
             <div class="iow-hint">${esc(t('strength_ext_desc'))}</div>
             ${check('studyMode', s.studyMode, t('set_study') + ' — ' + t('set_study_desc'))}
+            <label>${esc(t('qs_notes'))}</label>
+            <div class="iow-hint">${esc(t('notes_ext_desc', { max: NOTE_LIMIT }))}</div>
+            <div class="iow-ext-btns"><div class="menu_button" data-act="openNotes">${esc(t('notes_ext_open'))}</div></div>
             <label>${esc(t('set_profile'))}</label>
             <select class="text_pole iow-ext-select" data-set="profileId">${profiles}</select>
             <label>${esc(t('set_after'))}</label>
@@ -351,6 +355,7 @@ async function onClick(e) {
     if (act === 'makeSummary') return actions?.makeSummary?.(el.dataset);
     if (act === 'loadSheet') return actions?.loadSheet?.(el.dataset);
     if (act === 'resetButton') return actions?.resetButton?.();
+    if (act === 'openNotes') return actions?.openNotes?.();
     if (act === 'addStyle') {
         editingStyleId = uid();
         refreshStyles();

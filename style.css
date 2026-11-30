@@ -499,3 +499,22 @@
 }
 #iow_panel .iow-fixfold-text { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #iow_panel .iow-fixfold-kind { flex: none; font-size: 12.5px; color: var(--iow-muted); }
+
+/* review notes (0.4.0) */
+#iow_panel .iow-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#iow_panel .iow-pair button.iow-btn-sub { max-width: none; width: 100%; }
+#iow_panel .iow-count { display: inline-block; font-size: 11.5px; font-weight: 700; line-height: 16px; color: var(--iow-accent-text); background: var(--iow-accent-bg); border-radius: 6px; padding: 0 5px; margin-left: 3px; vertical-align: 1px; }
+#iow_panel .iow-note-filters { padding-top: 4px; }
+#iow_panel .iow-note-sub { display: flex; align-items: center; gap: 8px; }
+#iow_panel .iow-note-sub .iow-desc { flex: 1; min-width: 0; margin-top: 0; }
+#iow_panel select.iow-select.iow-note-lang { flex: none; width: 120px; }
+#iow_panel .iow-note-ctx { font-size: 12.5px; line-height: 1.45; color: var(--iow-muted); background: var(--iow-field); border-radius: 7px; padding: 3px 7px; margin: 3px 0 2px; word-break: break-word; }
+#iow_panel .iow-note-ctx mark { background: var(--iow-hl, #FFF1C2); color: var(--iow-text); border-radius: 3px; padding: 0 2px; font-weight: 600; }
+#iow_panel.iow-dark .iow-note-ctx mark { background: #4A3F1C; }
+#iow_panel .iow-desc.iow-note-noreason { font-style: italic; opacity: 0.8; }
+#iow_panel .iow-note-meta { font-size: 11.5px; line-height: 1.4; color: var(--iow-muted); opacity: 0.85; margin-top: 1px; }
+#iow_panel .iow-note-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 28px 10px; }
+#iow_panel .iow-note-foot { padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--iow-line); }
+#iow_panel .iow-note-foot .iow-btns { margin-top: 6px; }
+#iow_panel button.iow-btn-main.iow-btn-danger { color: var(--iow-danger) !important; -webkit-text-fill-color: var(--iow-danger); }
+#iow_panel button.iow-btn-main:disabled { opacity: 0.5; cursor: default; }

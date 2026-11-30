@@ -8,6 +8,7 @@ import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNo
 import { toast, confirmPopup, textPopup, uid } from './src/util.js';
 import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loadLast, currentPersonaAvatar, cleanFixes } from './src/store.js';
 import { initWand, ensureWandItem } from './src/wand.js';
+import { addNotes, notesFromRun } from './src/notes.js';
 import { initButton, ensureButton as ensureButtonIn, renderButton as renderButtonIn, resetFloatPosition } from './src/button.js';
 
 const LOG = '[In Other Words]';
@@ -334,6 +335,7 @@ const actions = {
     hasSent: () => Boolean(lastSent),
     isSummaryBusy: (kind) => (kind ? summaryBusy === kind : Boolean(summaryBusy)),
     resetButton: () => resetFloatPosition(),
+    openNotes: () => openPanel('notes', { lastRun, lastError }),
 };
 
 // A sheet this short is usually fine as it is; ask before summarizing it.
@@ -440,6 +442,28 @@ function onCharacterRenamed(oldAvatar, newAvatar) {
     if (isPanelOpen()) refreshPanel();
 }
 
+// ---------------- review notes ----------------
+
+/**
+ * A correction was sent: its 🔴 and 🟡 fixes go to the review notes, once.
+ * Only fixes that are really in the sent message count (it may have been edited first),
+ * so a redone or undone correction leaves nothing behind.
+ */
+function noteSentCorrection(id) {
+    try {
+        if (!lastRun || lastRun.mode !== 'correct' || lastRun.noted || otherRoom()) return;
+        const msg = ctx().chat?.[Number(id)];
+        if (!msg?.is_user || typeof msg.mes !== 'string') return;
+        const list = notesFromRun(lastRun, msg.mes);
+        if (!list.length) return;
+        lastRun.noted = true;
+        keepLast();
+        addNotes(list).then(ok => { if (!ok) toast('warning', t('notes_save_failed')); });
+    } catch (e) {
+        console.warn(LOG, 'review notes', e);
+    }
+}
+
 // ---------------- setup ----------------
 
 function reloadStyleWithVersion() {
@@ -505,7 +529,8 @@ function init() {
     const ev = c.eventTypes;
     const on = (name, fn) => { if (name) c.eventSource.on(name, fn); };
     on(ev.CHAT_CHANGED, onChatChanged);
-    on(ev.MESSAGE_SENT, () => {
+    on(ev.MESSAGE_SENT, (id) => {
+        noteSentCorrection(id);
         if (state === 'done') setState('idle');
         closePanel();
     });

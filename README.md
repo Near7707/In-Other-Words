@@ -12,6 +12,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
   - **Interpret** works out what you meant from quick, messy notes (typos, missing spaces, "make it more dramatic") and writes the finished line. It still never adds things you did not write.
   - **Correct** polishes a line you wrote in the target language yourself. Pick a strength: *Minimal* (clear errors only), *Normal* (also what clearly sounds off to a native speaker) or *Natural* (reworded to read like a native speaker). Parts written in your own language are put into the target language. The strength wins over your style and notes: they shape only the words that change, except at *Natural*.
   - **Study mode** (off by default) shows each fix with a short reason (🔴 error · 🟡 awkward · ⚪ preference · ⚠ may change the meaning). The panel opens as soon as the correction is done. Only the corrected line goes into the chat. Replies get longer, so it asks for a longer reply.
+  - **Review notes**: when you send a correction, its 🔴 errors and 🟡 awkward spots are kept with the sentence around them (and the reason, if study mode was on). The same fix shows once with a count. Open them from quick settings → Review notes; filter by kind and language, export as a text file, or clear them. Up to 200, the oldest go first. They are saved as a file on your SillyTavern server (`inOtherWords-review-notes.json` in your user files), so your phone and PC see the same list.
   - **Auto** (default for new installs) uses your chosen mode for text that is not in the target language, and corrects text already written in it.
 - **One-time instructions.** Write `::` and an instruction at the end of a line (*I fold the fan shut :: more playful*). It is used for this message only and left out of the result. You can also type one in the panel after translating and redo.
 - **Knows the scene.** Each translation can use:
@@ -85,7 +86,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 
 - Needs a recent SillyTavern (latest release or staging) with the built-in Connection Manager.
 - Another extension or SillyTavern's own Chat Translation set to translate your input automatically can translate the message a second time. In Other Words shows a warning if it notices this.
-- Coming later: correction & study mode (for text you write in the target language), review notes, character summaries in group chats.
+- Coming later: character summaries in group chats.
 
 ## License
 
@@ -107,6 +108,7 @@ AGPL-3.0
   - **통역**: 오타·띄어쓰기 없음·"좀 더 극적으로" 같은 메모가 섞여도 뜻을 알아듣고 완성된 문장으로 써요. 쓰지 않은 내용은 넣지 않아요.
   - **교정**: 대상 언어로 직접 쓴 글을 다듬어요. 강도는 *최소*(확실히 틀린 곳만), *보통*(원어민이 확실히 이상하게 느끼는 곳까지), *자연스럽게*(원어민이 쓴 것처럼) 중에서 골라요. 섞어 쓴 내 언어 부분은 뜻을 살려 옮겨요. 강도가 말투·메모보다 먼저예요. 말투·메모는 고치는 부분에만 쓰고, *자연스럽게*일 때만 전체에 써요.
   - **공부 모드**(기본 꺼짐): 고친 곳마다 짧은 이유를 보여 줘요(🔴 틀림 · 🟡 어색함 · ⚪ 취향 · ⚠ 뜻이 바뀔 수 있음). 교정이 끝나면 창이 바로 열려요. 채팅에는 고친 문장만 들어가요. 답이 길어져서 답 길이를 넉넉하게 잡아요.
+  - **복습 노트**: 교정 결과를 보내면 🔴 틀림 · 🟡 어색함으로 고친 곳을 앞뒤 문장과 함께 모아 둬요(공부 모드였으면 이유도). 같은 고침은 한 줄로 모아 횟수만 늘려요. 빠른 설정 → 복습 노트에서 분류·언어별로 보고, 글 파일로 내보내거나 비울 수 있어요. 최대 200개, 넘으면 오래된 것부터 지워요. 실리태번 서버에 파일(사용자 파일의 `inOtherWords-review-notes.json`)로 저장해서 폰과 PC가 같은 목록을 봐요.
   - **자동**(새로 설치하면 기본): 대상 언어가 아닌 글은 고른 방식으로 옮기고, 대상 언어로 쓴 글은 교정해요.
 - **일회성 지시.** 줄 끝에 `::`와 지시를 쓰면(*부채를 접고 다가가 :: 더 장난스럽게*) 그 글에만 쓰고 결과에서는 빼요. 번역 후 확인창에서 지시를 적고 다시 번역할 수도 있어요.
 - **장면을 알고 옮겨요.** 번역할 때마다 이런 것을 참고할 수 있어요.
@@ -159,4 +161,4 @@ AGPL-3.0
 - 생각 과정을 출력하는 모델은 답에 그 내용이 섞일 수 있어요. 그러면 결과를 버리고 원문을 그대로 둬요.
 - 입력을 자동으로 번역하는 다른 확장이나 실리태번 기본 채팅 번역이 켜져 있으면 두 번 번역될 수 있어요. 그런 설정을 발견하면 알려 줘요.
 - `::` 대신 다른 기호를 확장 설정에서 고를 수 있어요. RP 글·매크로에서 쓰는 기호(`//`, `;;`, `!!`, `~~`, `#`, `{{ }}` 등)는 쓸 수 없어요.
-- 다음에 나올 것: 교정·공부 모드(대상 언어로 직접 쓴 글), 복습 노트, 그룹 채팅 캐릭터 요약.
+- 다음에 나올 것: 그룹 채팅 캐릭터 요약.
