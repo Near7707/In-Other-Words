@@ -291,6 +291,8 @@ function onPanelBlur() {
         if (!panel || (panel.contains(document.activeElement) && isFieldOrPicker(document.activeElement))) return;
         focusTimers.forEach(clearTimeout);
         focusTimers = [];
+        // 0.3.6: the room for the keyboard goes now, not with the panel, or a blank strip shows for a moment.
+        panel.querySelector('.iow-body')?.style.removeProperty('padding-bottom');
         // Right after the keyboard closes the iPhone reports old sizes for a moment, so wait before placing again.
         clearTimeout(thawTimer);
         thawTimer = setTimeout(() => {
