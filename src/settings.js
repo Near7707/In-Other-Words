@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.5.3';
+export const VERSION = '0.5.4';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -22,6 +22,7 @@ export const LATIN_TARGETS = new Set(['English', 'Spanish', 'French', 'German', 
 export const MODES = ['auto', 'translate', 'interpret', 'correct'];
 export const STRENGTHS = ['minimal', 'normal', 'natural'];
 export const ORIG_SHOW = ['off', 'line', 'fold'];
+export const QUOTE_MODES = ['keep', 'source', 'always'];
 
 // Marks that already mean something in roleplay text, macros or markdown.
 const BLOCKED_MARKS = ['//', ';;', '!!', '~~', '{{', '}}', '#', '...', '..', '--', '**', '__', '``'];
@@ -57,6 +58,7 @@ export const defaults = Object.freeze({
     customTarget: '',
     profileId: '',
     afterTranslate: 'input', // 'input' | 'send'
+    quoteMode: 'keep', // quotes around a translated line: 'keep' (as the model wrote) | 'source' (like the source) | 'always' (v0.5.4)
     mode: 'auto', // 'auto' | 'translate' | 'interpret' | 'correct' (people who used 0.1.x keep 'translate')
     autoMode: 'interpret', // what Auto uses for text that is not in the target language (text in it is corrected)
     correctStrength: 'normal', // 'minimal' | 'normal' | 'natural'
@@ -113,6 +115,7 @@ export function getSettings() {
     if (!STRENGTHS.includes(s.correctStrength)) s.correctStrength = 'normal';
     s.studyMode = s.studyMode === true;
     if (!ORIG_SHOW.includes(s.origShow)) s.origShow = 'off';
+    if (!QUOTE_MODES.includes(s.quoteMode)) s.quoteMode = 'keep';
     s.origCorrect = s.origCorrect === true;
     if (typeof s.instructionMark !== 'string') s.instructionMark = defaults.instructionMark;
     s.recentTurns = clampInt(s.recentTurns, 0, 10, defaults.recentTurns);

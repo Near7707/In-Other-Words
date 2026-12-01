@@ -66,6 +66,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 | Mode | Auto / Translate / Interpret / Correct. Auto also has *Mode used by Auto*. |
 | Strength · Study mode | How much Correct changes, and whether each fix comes with a reason. |
 | After translating | Put the result in the input box, or send it right away. Interpret, and Correct with Study mode on, always wait in the input box. |
+| Dialogue quotes | As written (leave the model's quotes), Like source (drop quotes wrapping the whole result when your text has none), or Always "…" (wrap a one-line result without quotes or *actions*). Translate and interpret only. |
 | One-time instruction mark | `::` by default. Marks already used in roleplay text or macros (`//`, `;;`, `!!`, `~~`, `#`, `{{ }}`…) cannot be used. |
 | Persona / character summary / lorebook / notes | Turn each kind of reference on or off. |
 | Recent turns | How many recent exchanges to include (0–10). |

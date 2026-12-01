@@ -1041,6 +1041,10 @@ function renderSettings() {
                 </div>
                 <div class="iow-desc">${esc(t('after_desc'))}</div>
             </div>
+            <div class="iow-row iow-row-col"><div class="iow-name">${esc(t('set_quotes'))}</div>
+                <div class="iow-seg iow-seg-3" role="radiogroup">${segButtons(['keep', 'source', 'always'], s.quoteMode, 'data-seg="quoteMode" data-val', v => t(`quotes_${v}`))}</div>
+                <div class="iow-desc">${esc(t(`quotes_desc_${s.quoteMode}`))}</div>
+            </div>
         </div>
         <div class="iow-cap">${esc(t('qs_cap_refs'))}</div>
         <div class="iow-card">

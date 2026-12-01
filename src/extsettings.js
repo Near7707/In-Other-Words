@@ -193,6 +193,9 @@ export function renderExtSettings() {
             <label>${esc(t('set_after'))}</label>
             <select class="text_pole iow-ext-select" data-set="afterTranslate">${opt('input', t('after_input'), s.afterTranslate)}${opt('send', t('after_send'), s.afterTranslate)}</select>
             <div class="iow-hint">${esc(t('after_desc'))}</div>
+            <label>${esc(t('set_quotes'))}</label>
+            <select class="text_pole iow-ext-select" data-set="quoteMode">${opt('keep', t('quotes_keep'), s.quoteMode)}${opt('source', t('quotes_source'), s.quoteMode)}${opt('always', t('quotes_always'), s.quoteMode)}</select>
+            <div class="iow-hint">${esc(t('quotes_ext_desc'))}</div>
             <label>${esc(t('set_mark'))}</label>
             <input type="text" class="text_pole" data-set="instructionMark" value="${esc(s.instructionMark)}" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false">
             <div class="iow-hint">${esc(t('set_mark_desc'))}</div>

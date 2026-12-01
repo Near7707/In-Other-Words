@@ -2,7 +2,7 @@ import { t, setLanguage, getLanguage } from './src/i18n.js';
 import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
 import { gatherReferences, getCurrentCharacter, buildCardText, getPersonaSheet, getRawPersonaSheet, sheetPrint } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay, tidySummary, parseCorrection } from './src/prompt.js';
-import { precheck, judgeLanguage, mostlyOtherLanguage, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, TranslateError } from './src/translate.js';
+import { precheck, judgeLanguage, mostlyOtherLanguage, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, applyQuotes, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
 import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNoteBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup, uid } from './src/util.js';
@@ -191,7 +191,8 @@ async function translate(opts = {}) {
             text = read.text;
             fixes = cleanFixes(read.fixes);
         }
-        const result = matchEllipses(body, text);
+        // Correction keeps the user's own shape, so the quote choice is only for translate / interpret.
+        const result = correcting ? matchEllipses(body, text) : applyQuotes(body, matchEllipses(body, text), getSettings().quoteMode);
         const names = [ctx().name2, refs.character?.name].filter(Boolean);
         const bad = validateResult(body, result, names);
         if (bad) throw new TranslateError(bad);

@@ -173,6 +173,36 @@ export function matchEllipses(source, result) {
     return String(result ?? '').replace(/\.{2,}|…+/g, style);
 }
 
+const QUOTE_PAIRS = { '"': '"', '“': '”', '「': '」', '『': '』', '«': '»' };
+const ANY_QUOTE = /["“”「」『』«»]/;
+
+/**
+ * Quotes around a translated line, by the user's choice.
+ * keep = as the model wrote it; source = drop one pair wrapping the whole result when the source has no quotes;
+ * always = wrap a plain one-line result that has no quotes or *actions* in "...".
+ * @param {string} source
+ * @param {string} result
+ * @param {'keep'|'source'|'always'} how
+ */
+export function applyQuotes(source, result, how) {
+    const out = String(result ?? '');
+    if (how === 'source') {
+        if (ANY_QUOTE.test(source)) return out;
+        const m = /^\s*(["“「『«])([\s\S]*)(["”」』»])\s*$/.exec(out);
+        if (!m || QUOTE_PAIRS[m[1]] !== m[3]) return out;
+        const inner = m[2];
+        // Only one pair around everything: inner text must not hold another quote of the same kind.
+        if (inner.includes(m[1]) || inner.includes(m[3]) || !inner.trim()) return out;
+        return inner.trim();
+    }
+    if (how === 'always') {
+        const text = out.trim();
+        if (!text || ANY_QUOTE.test(text) || text.includes('*') || text.includes('\n')) return out;
+        return `"${text}"`;
+    }
+    return out;
+}
+
 function count(text, ch) {
     return text.split(ch).length - 1;
 }
