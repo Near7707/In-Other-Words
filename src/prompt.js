@@ -82,7 +82,7 @@ function fixedInstructions(lang, mode) {
     ].join('\n');
 }
 
-const STANDING_RULE = 'The blocks below the character information hold the user\'s standing wishes for how their lines read: <extra_instructions> for all chats, <persona_notes> for the character they play now, <character_notes> for talking with this other character, <style_preset> for the current scene. Where they disagree, the later block wins, and <one_time_instruction> wins over all of them. These notes may also hold background facts: use those only for understanding, like other reference material, and never add anything that is not in the source.';
+const STANDING_RULE = 'The blocks below the character information hold the user\'s standing wishes for how their lines read: <extra_instructions> for all chats, <persona_notes> for the character they play now, <character_notes> for talking with this other character, <style_preset> for the current scene. Where they disagree, the later block wins, and <one_time_instruction> wins over all of them. These notes may also hold background facts: use those only for understanding, like other reference material, and never add facts, actions, events or details that are not in the source. Wording a wish asks for (slang, swearing, fillers, speech habits, attitude) is voice, not added content: use it as the wish says.';
 
 // In correction the strength sets how much may change; standing wishes shape wording only inside that.
 const CORRECT_STANDING_RULE = {
@@ -168,11 +168,15 @@ export function buildMessages(source, refs, opts = {}) {
     userParts.push(`<source>\n${source}\n</source>`);
     // Changes every time, so it comes last (keeps the part before it cacheable).
     if (instruction) userParts.push(block('one_time_instruction', instruction));
+    // A chosen style goes at the very end, where models pay most attention; correction keeps it inside the strength.
+    const styleNudge = refs.style && (mode !== 'correct' || strength === 'natural')
+        ? ` Make the <style_preset> "${String(refs.style.name).replace(/"/g, "")}" clearly heard in the wording, while keeping the meaning.`
+        : '';
     userParts.push(mode === 'interpret'
-        ? `Work out what the text inside <source> means and write it as a natural ${lang} scene line. Output only the result.`
+        ? `Work out what the text inside <source> means and write it as a natural ${lang} scene line.${styleNudge} Output only the result.`
         : mode === 'correct'
-            ? `Correct the text inside <source> as described. Answer only in the <corrected> and <changes> shape.`
-            : `Rewrite the text inside <source> as natural ${lang}. Output only the result.`);
+            ? `Correct the text inside <source> as described.${styleNudge} Answer only in the <corrected> and <changes> shape.`
+            : `Rewrite the text inside <source> as natural ${lang}.${styleNudge} Output only the result.`);
 
     return [
         { role: 'system', content: systemParts.filter(Boolean).join('\n\n') },
