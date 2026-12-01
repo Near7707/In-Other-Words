@@ -213,10 +213,24 @@ function count(text, ch) {
  * @param {string} result
  * @param {string[]} speakerNames names that must not start a line (continuing the chat)
  */
+// Notes about the task ("The source is…", "Keep it one line…", "Wait, that adds…") that some models
+// write in their own paragraph next to the line. Only checked when the source is one paragraph
+// and the result is several, so normal multi-paragraph lines are left alone.
+const NOTE_WORDS = /(\bthe source\b|<\/?source>|\bsource (text|line)\b|\btranslat(e|ed|es|ion|ing)\b|\bstyle[_ ]preset\b|\bthe instructions?\b|\bkeep it (one|on one|to one|short)\b|\boutput only\b|\bthe (original|user'?s?) (line|text)\b|^\s*(wait|hmm+|note|let me|i should|i need to)\b)/im;
+
+function leakedNotes(source, result) {
+    const paragraphs = text => text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+    if (paragraphs(source).length > 1) return false;
+    const parts = paragraphs(result);
+    if (parts.length < 2 || NOTE_WORDS.test(source)) return false;
+    return parts.some(x => NOTE_WORDS.test(x));
+}
+
 export function validateResult(source, result, speakerNames = []) {
     const s = getSettings();
     if (!result.trim()) return 't_bad_empty';
     if (/<\/?think/i.test(result) || /^(thinking|reasoning)\s*[:：]/im.test(result)) return 't_bad_reasoning';
+    if (leakedNotes(source, result)) return 't_bad_reasoning';
 
     const lang = targetLanguageName(s);
     if (lang !== 'Korean') {
