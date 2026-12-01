@@ -170,7 +170,7 @@ export function buildMessages(source, refs, opts = {}) {
     if (instruction) userParts.push(block('one_time_instruction', instruction));
     // A chosen style goes at the very end, where models pay most attention; correction keeps it inside the strength.
     const styleNudge = refs.style && (mode !== 'correct' || strength === 'natural')
-        ? ` Make the <style_preset> "${String(refs.style.name).replace(/"/g, "")}" clearly heard in the wording, while keeping the meaning.`
+        ? ` Make the <style_preset> "${String(refs.style.name).replace(/"/g, "")}" clearly heard in the wording of the lines that are there, while keeping the meaning. Do not add new sentences or remarks for it; a short filler or ending inside a line is fine.`
         : '';
     userParts.push(mode === 'interpret'
         ? `Work out what the text inside <source> means and write it as a natural ${lang} scene line.${styleNudge} Output only the result.`
