@@ -38,7 +38,7 @@ const STARTERS = [
     {
         def: 'cocky',
         en: ['Cocky', 'Swaggering and cocky, like a street punk. Drawl and talk down to the listener: lazy fillers natural in the target language (in English, things like nah or huh), smug or mocking endings, bragging. Swear freely where it fits the attitude, strong words too, but do not fill every sentence with swearing, and keep the meaning.'],
-        ko: ['건들건들하게', '껄렁하고 건방지게, 양아치처럼. 늘어지는 말(대상 언어에 맞는 것으로, 영어라면 nah·huh 같은), 상대를 깔보는 말끝, 허세와 비아냥. 태도에 맞으면 센 욕도 자유롭게 섞되, 모든 문장을 욕으로 채우지는 말고 뜻은 그대로.'],
+        ko: ['불량하게', '껄렁하고 건방지게, 양아치처럼. 늘어지는 말(대상 언어에 맞는 것으로, 영어라면 nah·huh 같은), 상대를 깔보는 말끝, 허세와 비아냥. 태도에 맞으면 센 욕도 자유롭게 섞되, 모든 문장을 욕으로 채우지는 말고 뜻은 그대로.'],
     },
 ];
 
@@ -50,6 +50,11 @@ const OLD_TEXTS = {
     },
 };
 
+// Older starter names. A starter still holding one of these (never renamed) gets the new name.
+const OLD_NAMES = {
+    cocky: { en: [], ko: ['건들건들하게'] },
+};
+
 const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 /** Add the starter styles that are not in the list yet, in the current screen language. Returns how many were added. */
@@ -58,7 +63,8 @@ export function addStarterStyles() {
     const lang = getLanguage() === 'ko' ? 'ko' : 'en';
     let added = 0;
     for (const st of STARTERS) {
-        const have = s.stylePresets.some(p => p.def === st.def || sameName(p.name, st.en[0]) || sameName(p.name, st.ko[0]));
+        const names = [st.en[0], st.ko[0], ...(OLD_NAMES[st.def]?.en || []), ...(OLD_NAMES[st.def]?.ko || [])];
+        const have = s.stylePresets.some(p => p.def === st.def || names.some(n => sameName(p.name, n)));
         if (have) continue;
         const [name, text] = st[lang];
         s.stylePresets.push({ id: uid(), name, text, def: st.def });
@@ -77,14 +83,24 @@ export function seedStylesOnce() {
     return true;
 }
 
-/** Starters nobody edited move to the newer text, in the language they were added in. Returns true if anything changed. */
+/** Starters nobody edited move to the newer text and name, in the language they were added in. Returns true if anything changed. */
 export function updateStarterTexts() {
     const s = getSettings();
     let changed = false;
     for (const p of s.stylePresets) {
-        const old = OLD_TEXTS[p.def];
         const st = STARTERS.find(x => x.def === p.def);
-        if (!old || !st) continue;
+        if (!st) continue;
+        const oldNames = OLD_NAMES[p.def];
+        if (oldNames) {
+            for (const lang of ['en', 'ko']) {
+                if (oldNames[lang].includes(p.name)) {
+                    p.name = st[lang][0];
+                    changed = true;
+                }
+            }
+        }
+        const old = OLD_TEXTS[p.def];
+        if (!old) continue;
         for (const lang of ['en', 'ko']) {
             if (old[lang].includes(p.text)) {
                 p.text = st[lang][1];
