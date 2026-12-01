@@ -37,16 +37,16 @@ const STARTERS = [
     },
     {
         def: 'cocky',
-        en: ['Cocky', 'Swaggering and cocky, like a street punk. Drawl and talk down to the listener: lazy fillers natural in the target language (in English, things like nah or huh), smug or mocking endings, bragging. Swear freely where it fits the attitude, strong words too, but do not fill every sentence with swearing, and keep the meaning.'],
-        ko: ['불량하게', '껄렁하고 건방지게, 양아치처럼. 늘어지는 말(대상 언어에 맞는 것으로, 영어라면 nah·huh 같은), 상대를 깔보는 말끝, 허세와 비아냥. 태도에 맞으면 센 욕도 자유롭게 섞되, 모든 문장을 욕으로 채우지는 말고 뜻은 그대로.'],
+        en: ['Cocky', 'Swaggering and cocky, like a street punk. Drawl and talk down to the listener: lazy fillers natural in the target language (in English, things like huh or man), smug or mocking endings, bragging. Put a filler only where it sounds natural, and never one that changes the meaning (such as a word for "no" on a line that agrees). Swear freely where it fits the attitude, strong words too, but do not fill every sentence with swearing, and keep the meaning.'],
+        ko: ['불량하게', '껄렁하고 건방지게, 양아치처럼. 늘어지는 말(대상 언어에서 자연스러운 것으로, 영어라면 huh·man 같은), 상대를 깔보는 말끝, 허세와 비아냥. 말버릇은 자연스러운 자리에만, 뜻을 바꾸는 말버릇은 쓰지 말 것(동의하는 말에 "아니"라는 뜻의 말을 붙이는 것 등). 태도에 맞으면 센 욕도 자유롭게 섞되, 모든 문장을 욕으로 채우지는 말고 뜻은 그대로.'],
     },
 ];
 
 // Older starter texts. A starter still holding one of these (never edited) gets the new text.
 const OLD_TEXTS = {
     cocky: {
-        en: ['Swaggering and cocky, like a street punk. Drawl and talk down to the listener: lazy fillers (nah, huh), smug or mocking endings, bragging. Swear freely where it fits the attitude, strong words too, but do not fill every sentence with swearing, and keep the meaning.', 'Swaggering and rude, like a punk. Brush the listener off, mix in bragging and mockery. Slang is fine; swear words only where the source has them.'],
-        ko: ['껄렁하고 건방지게, 양아치처럼. 늘어지는 말(nah, huh 같은), 상대를 깔보는 말끝, 허세와 비아냥. 태도에 맞으면 센 욕도 자유롭게 섞되, 모든 문장을 욕으로 채우지는 말고 뜻은 그대로.', '껄렁하고 예의 없게. 상대를 대충 대하고 허세와 비아냥을 섞어 막 던지는 말투. 속어는 괜찮고, 욕은 원문에 있을 때만.'],
+        en: ['Swaggering and cocky, like a street punk. Drawl and talk down to the listener: lazy fillers natural in the target language (in English, things like nah or huh), smug or mocking endings, bragging. Swear freely where it fits the attitude, strong words too, but do not fill every sentence with swearing, and keep the meaning.', 'Swaggering and cocky, like a street punk. Drawl and talk down to the listener: lazy fillers (nah, huh), smug or mocking endings, bragging. Swear freely where it fits the attitude, strong words too, but do not fill every sentence with swearing, and keep the meaning.', 'Swaggering and rude, like a punk. Brush the listener off, mix in bragging and mockery. Slang is fine; swear words only where the source has them.'],
+        ko: ['껄렁하고 건방지게, 양아치처럼. 늘어지는 말(대상 언어에 맞는 것으로, 영어라면 nah·huh 같은), 상대를 깔보는 말끝, 허세와 비아냥. 태도에 맞으면 센 욕도 자유롭게 섞되, 모든 문장을 욕으로 채우지는 말고 뜻은 그대로.', '껄렁하고 건방지게, 양아치처럼. 늘어지는 말(nah, huh 같은), 상대를 깔보는 말끝, 허세와 비아냥. 태도에 맞으면 센 욕도 자유롭게 섞되, 모든 문장을 욕으로 채우지는 말고 뜻은 그대로.', '껄렁하고 예의 없게. 상대를 대충 대하고 허세와 비아냥을 섞어 막 던지는 말투. 속어는 괜찮고, 욕은 원문에 있을 때만.'],
     },
 };
 

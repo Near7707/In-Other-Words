@@ -376,9 +376,9 @@ function sw(key, on, labelKey, descKey, descVars) {
     </div>`;
 }
 
-function select(key, options, value, label) {
+function select(key, options, value, label, disabled = false) {
     const opts = options.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
-    return `<select class="iow-select" data-set="${key}" aria-label="${esc(label)}">${opts}</select>`;
+    return `<select class="iow-select" data-set="${key}" aria-label="${esc(label)}"${disabled ? ' disabled' : ''}>${opts}</select>`;
 }
 
 function languageOptions(s) {
@@ -737,7 +737,7 @@ function styleRow(s) {
         controls = `<div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="addStarterStyles"${busy ? ' disabled' : ''}>${esc(t('btn_starter_short'))}</button><button type="button" class="iow-btn-sub" data-act="styleNew"${busy ? ' disabled' : ''}>${esc(t('btn_make_style'))}</button></div>`;
     } else {
         const dis = busy ? ' disabled' : '';
-        controls = `<div class="iow-style-ctl">${select('stylePreset', styleOptions(s), s.stylePreset || '', t('style'))}
+        controls = `<div class="iow-style-ctl">${select('stylePreset', styleOptions(s), s.stylePreset || '', t('style'), busy)}
             <button type="button" class="iow-btn-sub iow-btn-icon" data-act="styleNew" aria-label="${esc(t('style_add_here'))}" title="${esc(t('style_add_here'))}"${dis}>＋</button>
             <button type="button" class="iow-btn-sub iow-btn-icon" data-act="styleEdit" aria-label="${esc(t('style_edit_here'))}" title="${esc(t('style_edit_here'))}"${s.stylePreset ? dis : ' disabled'}>✎</button></div>`;
     }

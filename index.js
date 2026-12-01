@@ -192,9 +192,12 @@ async function translate(opts = {}) {
             fixes = cleanFixes(read.fixes);
         }
         // Correction keeps the user's own shape, so the quote choice is only for translate / interpret.
-        const result = correcting ? matchEllipses(body, text) : applyQuotes(body, matchEllipses(body, text), getSettings().quoteMode);
+        const shaped = matchEllipses(body, text);
+        const result = correcting ? shaped : applyQuotes(body, shaped, getSettings().quoteMode);
         const names = [ctx().name2, refs.character?.name].filter(Boolean);
-        const bad = validateResult(body, result, names);
+        // Check before the quote step too: wrapping in quotes would hide a line that starts
+        // with a speaker name or "Reasoning:". The check after it still catches what unwrapping shows.
+        const bad = (result !== shaped && validateResult(body, shaped, names)) || validateResult(body, result, names);
         if (bad) throw new TranslateError(bad);
 
         if (currentRoomKey() !== (room?.key ?? null)) {
