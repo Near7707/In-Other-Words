@@ -525,7 +525,7 @@
 /* Drawn inside SillyTavern's message, so it follows the chat theme: the message's own text color, faded. */
 .mes .iow-orig { margin-top: 4px; font-size: 0.87em; line-height: 1.45; opacity: 0.72; }
 .mes .iow-orig-line { display: flex; gap: 5px; align-items: flex-start; }
-.mes .iow-orig-icon { flex: none; margin-top: 0.3em; }
+.mes .iow-orig-icon { flex: none; font-style: normal; font-weight: normal; }
 .mes .iow-orig-main { min-width: 0; }
 .mes .iow-orig-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mes .iow-orig-tag { white-space: nowrap; font-size: 0.92em; font-style: italic; }

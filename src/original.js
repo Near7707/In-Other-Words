@@ -99,7 +99,7 @@ export function attachOriginal(id, run) {
 }
 
 function quoteIcon() {
-    return '<svg class="iow-orig-icon" width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13c0-4 2-7 6-8v3c-2 1-3 2-3 4h3v6H4zM14 13c0-4 2-7 6-8v3c-2 1-3 2-3 4h3v6h-6z" fill="currentColor"></path></svg>';
+    return '<span class="iow-orig-icon" aria-hidden="true">↳</span>';
 }
 
 function tagOf(msg, d) {
