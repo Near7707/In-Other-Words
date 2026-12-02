@@ -525,6 +525,8 @@
 /* ---------- original under my sent messages (0.5.0) ---------- */
 /* Drawn inside SillyTavern's message, so it follows the chat theme: the message's own text color, faded. */
 .mes .iow-orig { margin-top: 4px; font-size: 0.87em; line-height: 1.45; opacity: 0.72; }
+/* thin line on the left (0.5.13): takes the message's own text color, so it follows every theme */
+.mes .iow-orig { border-left: 1.5px solid currentColor; padding-left: 8px; }
 .mes .iow-orig-line { display: flex; gap: 5px; align-items: flex-start; }
 .mes .iow-orig-main { min-width: 0; }
 .mes .iow-orig-text { white-space: pre-wrap; overflow-wrap: anywhere; }

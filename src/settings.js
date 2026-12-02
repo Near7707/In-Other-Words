@@ -1,5 +1,5 @@
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.5.12';
+export const VERSION = '0.5.13';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
