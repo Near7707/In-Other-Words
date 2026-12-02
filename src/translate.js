@@ -216,7 +216,9 @@ function count(text, ch) {
 // Notes about the task ("The source is…", "Keep it one line…", "Wait, that adds…") that some models
 // write in their own paragraph next to the line. Only checked when the source is one paragraph
 // and the result is several, so normal multi-paragraph lines are left alone.
-const NOTE_WORDS = /(\bthe source\b|<\/?source>|\bsource (text|line)\b|\btranslat(e|ed|es|ion|ing)\b|\bstyle[_ ]preset\b|\bthe instructions?\b|\bkeep it (one|on one|to one|short)\b|\boutput only\b|\bthe (original|user'?s?) (line|text)\b|^\s*(wait|hmm+|note|let me|i should|i need to)\b)/im;
+// Only phrases that talk about the task itself: everyday words (wait, let me, translate, instructions)
+// show up in real lines too, e.g. when a model puts an *action* and the line in separate paragraphs.
+const NOTE_WORDS = /(\bthe source (is|was|says|text|line)\b|<\/?source>|\bsource (text|line)\b|\bstyle[_ ]preset\b|\bkeep it (one line|on one line|to one line|short)\b|\boutput only\b|\bthe (original|user'?s?) (line|text)\b|\b(that|this) adds (a |an )?(new|extra)\b)/i;
 
 function leakedNotes(source, result) {
     const paragraphs = text => text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
