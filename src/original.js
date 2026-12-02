@@ -98,10 +98,6 @@ export function attachOriginal(id, run) {
     return true;
 }
 
-function quoteIcon() {
-    return '<span class="iow-orig-icon" aria-hidden="true">↳</span>';
-}
-
 function tagOf(msg, d) {
     if (print(msg.mes) !== d.sent) return t('orig_edited');
     if (d.tweaked) return t('orig_tweaked');
@@ -115,9 +111,9 @@ function blockHtml(msg, d, how) {
     const label = d.mode === 'correct' ? 'orig_before' : 'orig_label';
     if (how === 'fold') {
         const open = openIds.has(d.id);
-        return `<button type="button" class="iow-orig-toggle" data-iow-orig-id="${esc(d.id)}" aria-expanded="${open}">${quoteIcon()}<span>${esc(t(open ? 'orig_hide' : 'orig_show', { what: t(label) }))} ${open ? '▾' : '▸'}</span></button>${open ? `<div class="iow-orig-body">${body}</div>` : ''}`;
+        return `<button type="button" class="iow-orig-toggle" data-iow-orig-id="${esc(d.id)}" aria-expanded="${open}"><span>${esc(t(open ? 'orig_hide' : 'orig_show', { what: t(label) }))} ${open ? '▾' : '▸'}</span></button>${open ? `<div class="iow-orig-body">${body}</div>` : ''}`;
     }
-    return `<div class="iow-orig-line" title="${esc(t(label))}">${quoteIcon()}<div class="iow-orig-main">${body}</div></div>`;
+    return `<div class="iow-orig-line" title="${esc(t(label))}"><div class="iow-orig-main">${body}</div></div>`;
 }
 
 /** Draw (or remove) the original under one message element. */

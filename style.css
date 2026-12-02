@@ -242,8 +242,9 @@
     touch-action: manipulation;
 }
 #iow_panel button.iow-btn-sub:hover { border-color: var(--iow-accent-border) !important; }
-#iow_panel button.iow-btn-sub:disabled { opacity: 0.55; cursor: default; }
-#iow_panel select.iow-select:disabled { opacity: 0.55; cursor: default; }
+/* Locked: clearly faded, and no hover / focus border (a tap on a phone leaves hover on, so it looked pressed). */
+#iow_panel button.iow-btn-sub:disabled,
+#iow_panel select.iow-select:disabled { opacity: 0.3; cursor: default; border-color: var(--iow-border) !important; outline: none !important; box-shadow: none !important; }
 
 /* rows */
 #iow_panel .iow-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--iow-line); }
@@ -525,7 +526,6 @@
 /* Drawn inside SillyTavern's message, so it follows the chat theme: the message's own text color, faded. */
 .mes .iow-orig { margin-top: 4px; font-size: 0.87em; line-height: 1.45; opacity: 0.72; }
 .mes .iow-orig-line { display: flex; gap: 5px; align-items: flex-start; }
-.mes .iow-orig-icon { flex: none; font-style: normal; font-weight: normal; }
 .mes .iow-orig-main { min-width: 0; }
 .mes .iow-orig-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mes .iow-orig-tag { white-space: nowrap; font-size: 0.92em; font-style: italic; }
@@ -536,7 +536,6 @@
     -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .mes .iow-orig-toggle:focus-visible { outline: 1px solid currentColor; border-radius: 4px; }
-.mes .iow-orig-body { padding-left: 16px; }
 
 /* Quick settings: style picker with add / edit buttons, and the in-place form (v0.5.2) */
 #iow_panel .iow-style-ctl { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 64%; }

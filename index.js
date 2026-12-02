@@ -19,7 +19,7 @@ const LOG = '[In Other Words]';
 let state = 'idle';
 let controller = null;
 // { id, time, source, body, result, refs (slim), tokens, room, roomName, mode, how, instruction, usedInstruction,
-//   pickedMode, instructionFromText, styleId, styleName,
+//   pickedMode, instructionFromText, styleId, styleName, profileId,
 //   correction only: strength, strengthHow, pickedStrength, study, fixes, explainMissing } — also kept on this device (store.js)
 let lastRun = null;
 let lastSent = null; // messages
@@ -132,6 +132,7 @@ async function translate(opts = {}) {
     if (!ta) return;
     const s = getSettings();
     const startValue = ta.value;
+    const profileId = s.profileId || '';
     const source = opts.source ?? startValue;
     const { body, instruction: written } = splitInstruction(source, instructionMark(s));
     const instruction = String(opts.instruction ?? written).trim();
@@ -216,7 +217,7 @@ async function translate(opts = {}) {
             id: uid(), time: Date.now(), source, body, result, refs: slimRefs(refs), tokens,
             room: room?.key ?? null, roomName: room?.name ?? '', mode, how, instruction, usedInstruction: instruction,
             pickedMode: undefined, instructionFromText: Boolean(instruction) && instruction === written.trim(),
-            styleId: refs.style?.id ?? '', styleName: refs.style?.name ?? '', target: targetLanguageName(),
+            styleId: refs.style?.id ?? '', styleName: refs.style?.name ?? '', target: targetLanguageName(), profileId,
         };
         if (correcting) {
             Object.assign(lastRun, {

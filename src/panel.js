@@ -449,6 +449,7 @@ function renderRefs() {
         ${elsewhere ? '' : modeBlock(run)}
         ${elsewhere ? '' : strengthBlock(run)}
         ${elsewhere ? '' : styleBlock(run)}
+        ${elsewhere ? '' : profileBlock(run)}
         ${past ? '' : fixSummary(run)}
         ${refRow(Boolean(refs.persona || refs.character || refs.personaNote || refs.charNote), t(refs.group ? 'row_people_group' : 'row_people'), people.join(' · ') || t('ref_off'))}
         ${refRow(refs.entries.length > 0, refs.entries.length ? t('row_lore', { n: refs.entries.length }) : t('row_lore_none'), lore || '—')}
@@ -490,6 +491,30 @@ function styleBlock(run) {
     return `<div class="iow-row iow-row-col">
         <div class="iow-row iow-row-flat"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div></div><select class="iow-select" data-style aria-label="${esc(t('style'))}">${opts}</select></div>
         ${note}${hint}
+    </div>`;
+}
+
+/** The profile was changed after this result (older results do not know theirs). */
+function profileChanged(run) {
+    return typeof run?.profileId === 'string' && run.profileId !== (getSettings().profileId || '');
+}
+
+/** Profile row in the confirm panel: the same setting as quick settings; Redo uses it. */
+function profileBlock(run) {
+    const s = getSettings();
+    const opts = profileOptions(s);
+    let note;
+    if (profileChanged(run)) {
+        note = `<div class="iow-desc iow-desc-accent">${esc(t('profile_picked'))}</div>`;
+    } else if (run.profileId) {
+        const name = opts.find(o => o.value === run.profileId)?.label || '—';
+        note = `<div class="iow-desc iow-ellipsis">${esc(t('profile_used', { name }))}</div>`;
+    } else {
+        note = `<div class="iow-desc iow-ellipsis">${esc(t('profile_next'))}</div>`;
+    }
+    return `<div class="iow-row iow-row-col">
+        <div class="iow-row iow-row-flat"><div class="iow-row-text"><div class="iow-name">${esc(t('set_profile'))}</div></div>${select('profileId', opts, s.profileId || '', t('set_profile'))}</div>
+        ${note}
     </div>`;
 }
 
@@ -660,7 +685,7 @@ function redoPending(run) {
     if (!run) return false;
     if (targetChanged(run)) return true;
     const styleChanged = (getSettings().stylePreset || '') !== (run.styleId || '');
-    return Boolean(run.pickedMode) || Boolean(run.pickedStrength) || styleChanged || String(run.instruction ?? '').trim() !== String(run.usedInstruction ?? '').trim();
+    return Boolean(run.pickedMode) || Boolean(run.pickedStrength) || styleChanged || profileChanged(run) || String(run.instruction ?? '').trim() !== String(run.usedInstruction ?? '').trim();
 }
 
 function instructionBlock(run) {
