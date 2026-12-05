@@ -26,7 +26,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 - **Notes and speaking styles.**
   - A **persona note** is kept for each persona and added for the one you are using: how your character speaks, how they address people, words they like. It is sent even when a summary is used.
   - A **character note** is kept for each character: anything only for talking with them (e.g. *speaks politely to this character*).
-  - **Speaking styles** are named instructions (e.g. *Calm*, *Playful*) you switch between scenes from quick settings or the panel after translating. Quick settings can also add a new style (＋) or edit the one in use (✎) in place. A first install comes with seven starter styles (Calm, Playful, Warm, Blunt, Cold, Polite, Cocky); edit or delete them freely, and **Add starter styles** puts back any that are missing.
+  - **Speaking styles** are named instructions (e.g. *Calm*, *Playful*) you switch between scenes from quick settings or the panel after translating. Each chat remembers its own style; a chat you have not picked one in starts with none (a renamed or branched chat counts as new). Quick settings can also add a new style (＋) or edit the one in use (✎) in place. A first install comes with seven starter styles (Calm, Playful, Warm, Blunt, Cold, Polite, Cocky); edit or delete them freely, and **Add starter styles** puts back any that are missing.
   - If your persona sheet says how your character talks, lines follow that voice by default.
   - Order: sheet voice → how you actually wrote the line → extra instructions (all chats) → persona note → character note → style → `::` note. The later one wins.
   - In quick settings, **Edit** opens the summaries and notes of the persona and the character right in the panel. They save as you type. Tap a name to fold it.
@@ -76,7 +76,7 @@ A SillyTavern extension that turns what you type into natural roleplay lines in 
 | Phrases to avoid / extra instructions | Wording rules sent with every translation. |
 | Persona summary & note | A short version of the persona sheet (sent instead of the sheet), and one note per persona. Background facts in notes are used only for understanding. |
 | Sheet length without a summary | How much of a persona sheet or card is sent when there is no summary (default 3,000 characters, 0 = no limit). |
-| Speaking styles | Add, edit or delete named styles, add the starter styles back, and pick the one in use (one for all chats). |
+| Speaking styles | Add, edit or delete named styles, add the starter styles back, and pick the one for the open chat (each chat keeps its own). |
 | Button position | Floating (drag to move) or in the input bar (left). Phones and wide screens keep their own spot; reset moves back only the one you are using. |
 | Language | Interface language: Auto (SillyTavern) / English / 한국어. |
 
@@ -126,7 +126,7 @@ AGPL-3.0
 - **메모와 말투 프리셋.**
   - **페르소나 메모**: 페르소나마다 하나씩 두고, 지금 쓰는 페르소나의 메모가 들어가요. 말투·호칭·자주 쓰는 말을 적어요. 요약을 써도 메모는 함께 들어가요.
   - **캐릭터 메모**: 캐릭터마다 하나씩, 그 캐릭터와 이야기할 때만 쓰는 것을 적어요(예: *이 캐릭터에게는 존댓말*).
-  - **말투 프리셋**: 이름 붙인 말투(예: *차분하게*, *장난스럽게*)를 만들어 두고 빠른 설정이나 번역 후 확인창에서 장면마다 바꿔요. 빠른 설정에서 바로 새 말투를 만들거나(＋) 지금 말투를 고칠(✎) 수도 있어요. 처음 설치하면 기본 말투 일곱 개(차분하게·장난스럽게·다정하게·무뚝뚝하게·날카롭게·정중하게·불량하게)가 들어 있어요. 마음대로 고치거나 지워도 되고, **기본 말투 넣기**를 누르면 빠진 것만 다시 넣어요.
+  - **말투 프리셋**: 이름 붙인 말투(예: *차분하게*, *장난스럽게*)를 만들어 두고 빠른 설정이나 번역 후 확인창에서 장면마다 바꿔요. 고른 말투는 방마다 따로 기억하고, 아직 안 고른 방은 '없음'으로 시작해요(이름을 바꾸거나 분기한 채팅은 새 방으로 봐요). 빠른 설정에서 바로 새 말투를 만들거나(＋) 지금 말투를 고칠(✎) 수도 있어요. 처음 설치하면 기본 말투 일곱 개(차분하게·장난스럽게·다정하게·무뚝뚝하게·날카롭게·정중하게·불량하게)가 들어 있어요. 마음대로 고치거나 지워도 되고, **기본 말투 넣기**를 누르면 빠진 것만 다시 넣어요.
   - 페르소나 시트에 내 캐릭터의 말투가 적혀 있으면 기본으로 그 말투를 따라요.
   - 순서: 시트의 말투 → 내가 실제로 쓴 글의 말투 → 추가 지시(모든 채팅) → 페르소나 메모 → 캐릭터 메모 → 말투 프리셋 → `::` 지시. 뒤쪽이 이겨요.
   - 빠른 설정에서 **고치기**를 누르면 창 안에서 페르소나·캐릭터의 요약과 메모를 바로 고칠 수 있어요. 쓰는 대로 저장되고, 이름을 누르면 접고 펼 수 있어요.

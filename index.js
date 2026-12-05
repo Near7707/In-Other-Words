@@ -1,10 +1,10 @@
 import { t, setLanguage, getLanguage } from './src/i18n.js';
-import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION } from './src/settings.js';
+import { getSettings, saveSettings, onSettingsChanged, notifySettingsChanged, targetLanguageName, instructionMark, VERSION, setRoomStyle } from './src/settings.js';
 import { gatherReferences, getCurrentCharacter, buildCardText, getPersonaSheet, getRawPersonaSheet, sheetPrint } from './src/refs.js';
 import { buildMessages, buildSummaryMessages, messagesForDisplay, tidySummary, parseCorrection } from './src/prompt.js';
 import { precheck, judgeLanguage, mostlyOtherLanguage, requestCompletion, cleanResult, matchEllipses, validateResult, splitInstruction, applyQuotes, TranslateError } from './src/translate.js';
 import { initPanel, openPanel, closePanel, refreshPanel, isPanelOpen, isPast } from './src/panel.js';
-import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNoteBox, refreshProfileSelects, openExtSettings } from './src/extsettings.js';
+import { initExtSettings, renderExtSettings, refreshSummaryBox, refreshPersonaNoteBox, refreshProfileSelects, openExtSettings, refreshStyles } from './src/extsettings.js';
 import { toast, confirmPopup, textPopup, uid } from './src/util.js';
 import { currentRoom, currentRoomKey, loadPersonaModule, slimRefs, saveLast, loadLast, currentPersonaAvatar, cleanFixes } from './src/store.js';
 import { initWand, ensureWandItem } from './src/wand.js';
@@ -321,9 +321,8 @@ const actions = {
         keepLast();
     },
     pickStyle: (id) => {
-        // Changes the setting itself (one style for all chats); Redo then uses it.
-        const s = getSettings();
-        s.stylePreset = s.stylePresets.some(p => p.id === id) ? id : '';
+        // Changes this chat's style; Redo then uses it.
+        if (!setRoomStyle(id)) return;
         saveSettings();
         notifySettingsChanged('panel');
         refreshPanel({ lastRun });
@@ -536,6 +535,7 @@ function onChatChanged() {
     ensureButton();
     refreshSummaryBox();
     refreshPersonaNoteBox();
+    refreshStyles(); // the style follows the chat
 }
 
 function onUserInput(e) {

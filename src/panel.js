@@ -1,5 +1,5 @@
 import { t, setLanguage, getLanguage } from './i18n.js';
-import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark, targetLanguageName } from './settings.js';
+import { getSettings, saveSettings, notifySettingsChanged, TARGET_LANGUAGES, getProfiles, VERSION, clampInt, instructionMark, targetLanguageName, roomStyleId, setRoomStyle } from './settings.js';
 import { currentRoomKey, currentPersonaAvatar } from './store.js';
 import { esc, isDarkTheme, visibleArea, rectToFixed, inputTopFixed, toast, safeBottom, confirmPopup, uid } from './util.js';
 import { cachedNotes, refreshNotes, clearNotes, notesAsText, NOTE_LIMIT, NOTE_TYPES } from './notes.js';
@@ -477,17 +477,18 @@ function styleOptions(s) {
 function styleBlock(run) {
     const s = getSettings();
     if (!s.stylePresets.length && !run.styleId) return '';
-    const changed = (s.stylePreset || '') !== (run.styleId || '');
+    const cur = roomStyleId(s);
+    const changed = cur !== (run.styleId || '');
     // In correction the strength limits how far the style reaches.
     const reach = correctNext(run) && strengthNow(run) !== 'natural' ? ` · ${t(`style_reach_${strengthNow(run)}`)}` : '';
     const note = changed
         ? `<div class="iow-desc iow-desc-accent iow-ellipsis">${esc(t(correctNext(run) ? 'style_picked_correct' : 'style_picked'))}</div>`
         : `<div class="iow-desc iow-ellipsis">${esc((run.styleName ? t('style_used', { name: run.styleName }) : t('style_used_none')) + (run.styleName ? reach : ''))}</div>`;
     // A style is picked but correction keeps most of the sentence: say why it barely shows.
-    const hint = s.stylePreset && correctNext(run) && strengthNow(run) !== 'natural'
+    const hint = cur && correctNext(run) && strengthNow(run) !== 'natural'
         ? `<div class="iow-desc iow-style-hint">${esc(t('style_correct_hint', { natural: t('strength_natural') }))}</div>`
         : '';
-    const opts = styleOptions(s).map(o => `<option value="${esc(o.value)}"${o.value === (s.stylePreset || '') ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+    const opts = styleOptions(s).map(o => `<option value="${esc(o.value)}"${o.value === cur ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
     return `<div class="iow-row iow-row-col">
         <div class="iow-row iow-row-flat"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div></div><select class="iow-select" data-style aria-label="${esc(t('style'))}">${opts}</select></div>
         ${note}${hint}
@@ -684,7 +685,7 @@ function targetNote(run) {
 function redoPending(run) {
     if (!run) return false;
     if (targetChanged(run)) return true;
-    const styleChanged = (getSettings().stylePreset || '') !== (run.styleId || '');
+    const styleChanged = roomStyleId() !== (run.styleId || '');
     return Boolean(run.pickedMode) || Boolean(run.pickedStrength) || styleChanged || profileChanged(run) || String(run.instruction ?? '').trim() !== String(run.usedInstruction ?? '').trim();
 }
 
@@ -752,8 +753,9 @@ function summaryRow(s) {
 /** Quick settings: pick the speaking style for the scene, or add / edit one right here. */
 function styleRow(s) {
     const empty = !s.stylePresets.length;
+    const cur = roomStyleId(s);
     // Correction (fixed, or maybe in auto) keeps most of the sentence unless the strength is natural.
-    const hint = !empty && s.stylePreset && (s.mode === 'correct' || s.mode === 'auto') && s.correctStrength !== 'natural'
+    const hint = !empty && cur && (s.mode === 'correct' || s.mode === 'auto') && s.correctStrength !== 'natural'
         ? `<div class="iow-desc iow-style-hint">${esc(t('style_correct_hint', { natural: t('strength_natural') }))}</div>`
         : '';
     const busy = Boolean(styleDraft);
@@ -762,9 +764,9 @@ function styleRow(s) {
         controls = `<div class="iow-row-btns"><button type="button" class="iow-btn-sub" data-act="addStarterStyles"${busy ? ' disabled' : ''}>${esc(t('btn_starter_short'))}</button><button type="button" class="iow-btn-sub" data-act="styleNew"${busy ? ' disabled' : ''}>${esc(t('btn_make_style'))}</button></div>`;
     } else {
         const dis = busy ? ' disabled' : '';
-        controls = `<div class="iow-style-ctl">${select('stylePreset', styleOptions(s), s.stylePreset || '', t('style'), busy)}
+        controls = `<div class="iow-style-ctl">${select('stylePreset', styleOptions(s), cur, t('style'), busy)}
             <button type="button" class="iow-btn-sub iow-btn-icon" data-act="styleNew" aria-label="${esc(t('style_add_here'))}" title="${esc(t('style_add_here'))}"${dis}>＋</button>
-            <button type="button" class="iow-btn-sub iow-btn-icon" data-act="styleEdit" aria-label="${esc(t('style_edit_here'))}" title="${esc(t('style_edit_here'))}"${s.stylePreset ? dis : ' disabled'}>✎</button></div>`;
+            <button type="button" class="iow-btn-sub iow-btn-icon" data-act="styleEdit" aria-label="${esc(t('style_edit_here'))}" title="${esc(t('style_edit_here'))}"${cur ? dis : ' disabled'}>✎</button></div>`;
     }
     return `<div class="iow-row"><div class="iow-row-text"><div class="iow-name">${esc(t('style'))}</div><div class="iow-desc">${esc(t(empty ? 'style_desc_empty' : 'style_desc'))}</div>${hint}</div>
         ${controls}
@@ -813,7 +815,7 @@ function saveStyleDraft() {
     } else {
         const id = uid();
         s.stylePresets.push({ id, name, text });
-        s.stylePreset = id; // a new style is picked right away
+        setRoomStyle(id, s); // a new style is picked right away (for this chat)
     }
     styleDraft = null;
     saveSettings();
@@ -1122,6 +1124,8 @@ function applySetting(key, value) {
     if (key === 'useLoreNotes') {
         s.useLorebook = value;
         s.useNotes = value;
+    } else if (key === 'stylePreset') {
+        if (!setRoomStyle(value, s)) return; // remembered per chat
     } else {
         s[key] = value;
     }
@@ -1163,7 +1167,7 @@ function onPanelClick(e) {
         }
         if (act === 'styleNew') { styleDraft = { id: '', name: '', text: '' }; render(); return focusStyleDraft(); }
         if (act === 'styleEdit') {
-            const p = s.stylePresets.find(x => x.id === s.stylePreset);
+            const p = s.stylePresets.find(x => x.id === roomStyleId(s));
             if (!p) return;
             styleDraft = { id: p.id, name: p.name || '', text: p.text || '' };
             render();

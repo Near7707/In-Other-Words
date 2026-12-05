@@ -1,5 +1,7 @@
+import { currentRoomKey } from './store.js';
+
 export const EXT_KEY = 'inOtherWords';
-export const VERSION = '0.5.13';
+export const VERSION = '0.5.14';
 const SETTINGS_FORMAT = 1;
 
 export const TARGET_LANGUAGES = [
@@ -83,7 +85,7 @@ export const defaults = Object.freeze({
     personaSummaries: {}, // persona avatar file -> { text, updated } (sent instead of the full persona sheet)
     charNotes: {}, // character avatar file -> { text, updated }
     stylePresets: [], // { id, name, text }
-    stylePreset: '', // id of the chosen preset, '' = none (one for all chats)
+    styleByRoom: {}, // chat key -> { id, at }: the style picked in that chat (0.5.14); a chat not here uses none
     stylesSeeded: false, // starter styles were offered once (v0.5.1)
 });
 
@@ -107,7 +109,9 @@ export function getSettings() {
     if (!Array.isArray(s.stylePresets)) s.stylePresets = [];
     s.stylePresets = s.stylePresets.filter(p => p && typeof p.id === 'string');
     s.stylesSeeded = s.stylesSeeded === true;
-    if (typeof s.stylePreset !== 'string' || (s.stylePreset && !s.stylePresets.some(p => p.id === s.stylePreset))) s.stylePreset = '';
+    if (!s.styleByRoom || typeof s.styleByRoom !== 'object' || Array.isArray(s.styleByRoom)) s.styleByRoom = {};
+    // Before 0.5.14 one style was shared by every chat. Each chat now starts with none.
+    if ('stylePreset' in s) delete s.stylePreset;
     if (s.buttonPlace !== 'bar') s.buttonPlace = 'float';
     s.floatPos = migrateFloatPos(s.floatPos);
     if (!MODES.includes(s.mode)) s.mode = 'auto';
@@ -168,7 +172,38 @@ export function getProfiles() {
 
 /** The chosen speaking-style preset, or null. */
 export function activeStyle(s = getSettings()) {
-    return s.stylePresets.find(p => p.id === s.stylePreset) || null;
+    const id = roomStyleId(s);
+    return id ? s.stylePresets.find(p => p.id === id) || null : null;
+}
+
+const ROOM_STYLE_LIMIT = 200; // chats remembered; the ones not used for the longest are dropped
+
+/** Id of the style picked in the open chat, '' = none (also when no chat is open). */
+export function roomStyleId(s = getSettings()) {
+    const key = currentRoomKey();
+    const id = key ? s.styleByRoom[key]?.id : '';
+    return typeof id === 'string' && id && s.stylePresets.some(p => p.id === id) ? id : '';
+}
+
+/** Remember a style for the open chat ('' = none). Does not save. false when no chat is open. */
+export function setRoomStyle(id, s = getSettings()) {
+    const key = currentRoomKey();
+    if (!key) return false;
+    if (id && s.stylePresets.some(p => p.id === id)) s.styleByRoom[key] = { id, at: Date.now() };
+    else delete s.styleByRoom[key];
+    const keys = Object.keys(s.styleByRoom);
+    if (keys.length > ROOM_STYLE_LIMIT) {
+        keys.sort((a, b) => (Number(s.styleByRoom[a]?.at) || 0) - (Number(s.styleByRoom[b]?.at) || 0));
+        for (const k of keys.slice(0, keys.length - ROOM_STYLE_LIMIT)) delete s.styleByRoom[k];
+    }
+    return true;
+}
+
+/** A deleted style: chats that used it go back to none. Does not save. */
+export function forgetRoomStyle(id, s = getSettings()) {
+    for (const [k, v] of Object.entries(s.styleByRoom)) {
+        if (v?.id === id) delete s.styleByRoom[k];
+    }
 }
 
 let listeners = [];

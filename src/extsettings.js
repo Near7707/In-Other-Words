@@ -1,8 +1,8 @@
 import { t, setLanguage } from './i18n.js';
-import { getSettings, saveSettings, notifySettingsChanged, onSettingsChanged, TARGET_LANGUAGES, VERSION, clampInt, badMark, sheetLimitValue } from './settings.js';
+import { getSettings, saveSettings, notifySettingsChanged, onSettingsChanged, TARGET_LANGUAGES, VERSION, clampInt, badMark, sheetLimitValue, roomStyleId, setRoomStyle, forgetRoomStyle } from './settings.js';
 import { profileOptions } from './panel.js';
 import { getCurrentCharacter, isGroupChat, sheetState } from './refs.js';
-import { currentPersonaAvatar } from './store.js';
+import { currentPersonaAvatar, currentRoomKey } from './store.js';
 import { esc, confirmPopup, toast, uid, isDarkTheme } from './util.js';
 import { NOTE_LIMIT } from './notes.js';
 import { addStarterStyles } from './styles.js';
@@ -111,9 +111,12 @@ function renderStyles() {
     const newForm = editingStyleId && !s.stylePresets.some(p => p.id === editingStyleId)
         ? renderStyleForm({ id: editingStyleId, name: '', text: '' })
         : '';
-    const choose = [opt('', t('style_none'), s.stylePreset), ...s.stylePresets.map(p => opt(p.id, p.name || '—', s.stylePreset))].join('');
+    const cur = roomStyleId(s);
+    const inChat = Boolean(currentRoomKey());
+    const choose = [opt('', t('style_none'), cur), ...s.stylePresets.map(p => opt(p.id, p.name || '—', cur))].join('');
     return `<label>${esc(t('style_current'))}</label>
-        <select class="text_pole iow-ext-select" data-set="stylePreset">${choose}</select>
+        <select class="text_pole iow-ext-select" data-set="stylePreset"${inChat ? '' : ' disabled'}>${choose}</select>
+        ${inChat ? '' : `<div class="iow-hint">${esc(t('style_no_chat'))}</div>`}
         <div class="iow-notes">${items || `<div class="iow-hint">${esc(t('styles_empty'))}</div>`}${newForm}</div>
         ${editingStyleId ? '' : `<div class="iow-ext-btns">
             <div class="menu_button" data-act="addStyle">${esc(t('btn_add_style'))}</div>
@@ -276,7 +279,7 @@ export function refreshPersonaNoteBox(force = false) {
     if (box && (force || !box.contains(document.activeElement))) box.innerHTML = renderPersonaNote();
 }
 
-function refreshStyles() {
+export function refreshStyles() {
     const box = root?.querySelector('[data-styles-box]');
     if (box) box.innerHTML = renderStyles();
 }
@@ -291,7 +294,9 @@ const NUMBER_KEYS = { maxTokens: [100, 8000], recentTurns: [0, 10], maxEntries: 
 
 function setValue(key, el) {
     const s = getSettings();
-    if (el.type === 'checkbox') s[key] = el.checked;
+    if (key === 'stylePreset') {
+        if (!setRoomStyle(el.value, s)) return; // remembered per chat
+    } else if (el.type === 'checkbox') s[key] = el.checked;
     else if (key === 'sheetLimit') s[key] = sheetLimitValue(el.value);
     else if (key in NUMBER_KEYS) s[key] = clampInt(el.value, NUMBER_KEYS[key][0], NUMBER_KEYS[key][1], s[key]);
     else s[key] = el.value;
@@ -418,7 +423,7 @@ async function onClick(e) {
         const ok = await confirmPopup(t('style_delete_confirm', { name: p.name || '—' }));
         if (!ok) return;
         s.stylePresets = s.stylePresets.filter(x => x.id !== p.id);
-        if (s.stylePreset === p.id) s.stylePreset = '';
+        forgetRoomStyle(p.id, s);
         saveSettings();
         refreshStyles();
         notifySettingsChanged('ext');
